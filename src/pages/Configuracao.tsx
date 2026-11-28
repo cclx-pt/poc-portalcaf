@@ -271,7 +271,7 @@ export default function Configuracao() {
           const erroNome = validarNovoNome(antes, v.nome, cats.dados ?? []);
           if (erroNome) throw new Error(erroNome);
           if (!confirm(`Mudar o nome de "${antes.nome}" para "${v.nome}"?\n\nO nome novo passa para os movimentos dos meses abertos, custos fixos, regras dos extratos e orçamentos. Os meses fechados não mudam, mas passam a contar no nome novo. Depois os resumos são recalculados.`)) return;
-          const r = await renomearCategoriaNosDados(antes.nome, v.nome);
+          const r = await renomearCategoriaNosDados(antes.nome, v.nome, acesso!);
           v.nomesAnteriores = [...new Set([...(antes.nomesAnteriores ?? []), antes.nome])].filter((n) => n !== v.nome);
           await auditar(acesso!.email, 'mudar nome de categoria', `${antes.nome} → ${v.nome}: ${r.lotesBanco} extratos (meses abertos), ${r.lotesFechados} de meses fechados mantidos, ${r.custos} custos fixos, ${r.regras} regras, ${r.orcamentos} orçamentos`);
           recalcularDepois = true;
