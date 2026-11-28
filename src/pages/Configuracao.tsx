@@ -657,7 +657,6 @@ export default function Configuracao() {
                   <option value="geral">Geral (repartido por média proporcional de assistência dos últimos 12 meses)</option>
                 </select></label>
               <label className="campo" style={{ gridColumn: '1 / -1' }}>Sinónimos (separados por ponto e vírgula)<input value={(edit.v.sinonimos ?? []).join('; ')} placeholder="Dízimos; Dízimo" onChange={(e) => setEdit({ ...edit, v: { ...edit.v, sinonimos: e.target.value.split(';') } })} /></label>
-              <label className="campo">Conta SNC-ESNL<input value={edit.v.snc ?? ''} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, snc: e.target.value } })} /></label>
               {!edit.novo && <p className="muted" style={{ gridColumn: '1 / -1' }}>{`O código e o tipo não mudam depois de criados. O nome pode mudar (sempre a começar pelo código): passa para os movimentos dos meses abertos, custos fixos, regras e orçamentos; os meses fechados ficam como estão mas contam no nome novo.${edit.v.nomesAnteriores?.length ? ` Nomes anteriores: ${edit.v.nomesAnteriores.join('; ')}.` : ''}`}</p>}
             </>}
             {edit.tipo === 'dimensao' && <>
