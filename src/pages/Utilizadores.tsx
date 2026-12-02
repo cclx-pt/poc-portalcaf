@@ -87,7 +87,7 @@ export default function Utilizadores() {
   return (
     <>
       <div className="linha" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
-        <div>
+        <div style={{ flex: '1 1 420px', minWidth: 0 }}>
           <h1>Utilizadores</h1>
           <p className="muted">{`Master (fixos): ${MASTER_EMAILS.join(', ')}.`} Cada utilizador tem um perfil (Admin, Supervisor ou Basic), os módulos a que acede com o nível (Ver, Editar ou Aprovar), o nível de privacidade dos dados e as comunidades, que valem para todos os módulos. O Admin tem tudo, incluindo a Configuração, e gere Supervisor e Basic. Quem só tem Registos entra na app <b>portalcaf.cclx.pt/#/presencas</b>.</p>
         </div>
@@ -118,23 +118,23 @@ export default function Utilizadores() {
           </>}
         </div>
       )}
-      <div className="filtros" role="search" aria-label="Filtrar utilizadores">
-        <label>Procurar<input value={f.q} placeholder="Nome ou email" onChange={(e) => setF({ ...f, q: e.target.value })} /></label>
-        <label>Perfil
+      <div className="filtros" role="search" aria-label="Filtrar utilizadores" style={{ alignItems: 'flex-end', gap: 12, marginBottom: 10 }}>
+        <label className="campo">Procurar<input value={f.q} placeholder="Nome ou email" onChange={(e) => setF({ ...f, q: e.target.value })} /></label>
+        <label className="campo">Perfil
           <select value={f.perfil} onChange={(e) => setF({ ...f, perfil: e.target.value as FiltroPerfis['perfil'] })}>
             <option value="">Todos</option>{(['admin', 'supervisor', 'basic'] as const).map((x) => <option key={x} value={x}>{NOME_PERFIL[x]}</option>)}
             {porMigrar.length > 0 && <option value="antigo">Perfil antigo (por migrar)</option>}
           </select></label>
-        <label>Comunidade
+        <label className="campo">Comunidade
           <select value={f.comunidade} onChange={(e) => setF({ ...f, comunidade: e.target.value })}>
             <option value="">Todas</option>{(coms.dados ?? []).filter((c) => !c.especial).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </select></label>
-        <label>Estado
+        <label className="campo">Estado
           <select value={f.estado} onChange={(e) => setF({ ...f, estado: e.target.value as FiltroPerfis['estado'] })}>
             <option value="">Todos</option><option value="ativos">Ativos</option><option value="inativos">Inativos</option>
           </select></label>
-        <label className="linha" style={{ alignSelf: 'flex-end', gap: 6 }}><input type="checkbox" checked={!!f.semNome} onChange={(e) => setF({ ...f, semNome: e.target.checked })} />Só sem nome</label>
-        {comFiltro && <button className="link" style={{ alignSelf: 'flex-end' }} onClick={() => setF({ q: '', perfil: '', comunidade: '', estado: '', semNome: false })}>Limpar filtros</button>}
+        <label className="linha" style={{ alignSelf: 'flex-end', gap: 6, paddingBottom: 8 }}><input type="checkbox" checked={!!f.semNome} onChange={(e) => setF({ ...f, semNome: e.target.checked })} />Só sem nome</label>
+        {comFiltro && <button className="link" style={{ alignSelf: 'flex-end', paddingBottom: 8 }} onClick={() => setF({ q: '', perfil: '', comunidade: '', estado: '', semNome: false })}>Limpar filtros</button>}
       </div>
       {!!perfis.dados?.length && <p className="small muted">{comFiltro ? `${lista.length} de ${perfis.dados.length} utilizadores` : `${perfis.dados.length} utilizadores`} (além dos Master)</p>}
       <Estado aCarregar={perfis.aCarregar} erro={perfis.erro} />
