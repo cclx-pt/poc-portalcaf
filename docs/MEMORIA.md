@@ -164,6 +164,7 @@ Data = dia da integração em `main`. Os detalhes completos estão em cada PR no
 - **#102** Importar a classificação da tesouraria (Excel) como proposta; cria categorias, centros de custo, projetos, fornecedores e contas analíticas em falta.
 - **#103** App Presenças. (v2) em `#/presencas`; regras do registo partilhadas com o v1 (`useRegistoPresenca`).
 - **#104** Instruções para agentes (Copilot, Claude), esta memória e os documentos de segurança.
+- **#124** Acessos adicionais e delegação (decisão do CAF, 02/12/2026): perfil principal + acesso adicional "Registos de presenças" com comunidades (`registos`); marca `podeDelegar` (Master, em Utilizadores); na app Presenças › Perfil › Delegações, quem pode delegar cria acessos Registos/Público nas suas comunidades com data de expiração (sem prazo máximo), vê-os e elimina-os; um delegado não delega; o acesso expira depois do fim desse dia (`expiraEmTs` nas regras). **As regras do Firestore têm de ser publicadas à parte.**
 - **#123** Utilizadores: filtros (procurar nome ou email, perfil, comunidade, estado, só sem nome) e contagem; texto do perfil Registos aponta para `#/presencas`.
 - **#122** App Presenças, Histórico: comunidade entre parênteses a seguir ao evento.
 - **#121** Retirada a app de presenças v1 (`#/registar`, RegistoRapido): fica só a v2 `#/presencas`; `#/registar` redireciona para lá e o perfil Registos entra lá. O registo de presenças dentro do portal (Registos › Registar presenças) mantém-se.

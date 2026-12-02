@@ -33,12 +33,15 @@ Quem cria utilizadores: só o Master (Administração › Utilizadores), com nom
 | Página pública (consolidado) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Resumos e análises (nível Privado) | ✓ | ✓ | ✓ (suas comunidades) | conforme o nível | ✗ |
 | Dados confidenciais (nomes, NIF, IBAN, vencimentos) | ✓ | ✓ | conforme o nível | conforme o nível | ✗ |
-| Registar e corrigir presenças | ✓ | ✓ | ✗ | ✗ | ✓ (suas comunidades) |
+| Registar e corrigir presenças | ✓ | ✓ | só com o acesso adicional (suas comunidades) | só com o acesso adicional (suas comunidades) | ✓ (suas comunidades) |
+| Delegar a app Presenças (Registos, Público, com expiração) | via Utilizadores | via Utilizadores | com a marca "Pode delegar" e o acesso adicional | com a marca e o acesso adicional | com a marca "Pode delegar" (um delegado nunca delega) |
 | Importar e alterar dados, custos fixos, orçamento, fecho | ✓ | ✓ | ✗ | ✗ | ✗ |
 | Bancos e reconciliação | ✓ | ✓ | ✗ | ✗ | ✗ |
 | Pessoas (base confidencial) | ✓ | ✓ | ✗ | ✗ | ✗ |
 | Utilizadores, segredos, configuração geral, meses fechados | ✓ | ✗ | ✗ | ✗ | ✗ |
 | Auditoria (ler) | ✓ | ✓ | ✗ | ✗ | ✗ |
+
+Acessos adicionais e delegação (decisão do CAF, 02/12/2026): o perfil principal decide o nível e os dados financeiros; o acesso adicional "Registos de presenças" (campo `registos`) dá o registo de presenças nas comunidades escolhidas. Quem tem a marca `podeDelegar` cria, na app Presenças, acessos Registos/Público nas suas comunidades com data de expiração obrigatória (sem prazo máximo), vê-os e elimina-os. Depois dessa data as regras recusam o acesso (`expiraEmTs`).
 
 Fonte da verdade: `firestore.rules` e `src/auth/AuthProvider.tsx` (ações por perfil). Testes: `tests/rules/firestore.rules.test.ts`.
 

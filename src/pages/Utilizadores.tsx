@@ -5,7 +5,8 @@ import { sendSignInLinkToEmail } from 'firebase/auth';
 import { auth } from '../firebase';
 import { apagarPerfil, auditar, gravarPerfil, listarComunidades, listarPerfis } from '../lib/db';
 import { urlRegresso } from './Login';
-import { erroPerfil, filtrarPerfis, type FiltroPerfis } from '../lib/perfis';
+import { erroPerfil, filtrarPerfis, resumoAcessos, type FiltroPerfis } from '../lib/perfis';
+import { hoje } from '../lib/format';
 import { MASTER_EMAILS, NIVEIS, NIVEL_LABEL, PAPEL_LABEL, type Nivel, type Papel, type Perfil } from '../lib/types';
 
 const NIVEL_DEFEITO: Record<Papel, Nivel> = { master: 'confidencial', caf: 'confidencial', tesoureiro: 'privado', leitura: 'publico', registos: 'publico' };
@@ -34,12 +35,15 @@ export default function Utilizadores() {
   async function guardar() {
     if (!edit) return;
     try {
-      const p = { ...edit, nome: edit.nome?.trim(), email: edit.email.trim().toLowerCase(), comunidades: edit.papel === 'caf' ? ['*'] : edit.comunidades };
+      const p: Perfil = { ...edit, nome: edit.nome?.trim(), email: edit.email.trim().toLowerCase(), comunidades: edit.papel === 'caf' ? ['*'] : edit.comunidades };
+      // O perfil Registos regista nas suas comunidades; CAF regista em todas: o acesso adicional não se aplica.
+      if (p.papel === 'registos' || p.papel === 'caf') delete p.registos;
+      if (!p.podeDelegar) delete p.podeDelegar;
       const erro = erroPerfil(p);
       if (erro) { setMsg(erro); return; }
       const eNovo = !(perfis.dados ?? []).some((x) => x.email === p.email);
       await gravarPerfil(p);
-      await auditar(acesso!.email, 'utilizador', `${p.nome} <${p.email}>: ${p.papel}, ${p.nivel}, ${p.comunidades.join(',')}, ${p.ativo ? 'ativo' : 'inativo'}`);
+      await auditar(acesso!.email, 'utilizador', `${p.nome} <${p.email}>: ${p.papel}, ${p.nivel}, ${p.comunidades.join(',')}${p.registos ? `, + registos ${p.registos.join(',')}` : ''}${p.podeDelegar ? ', pode delegar' : ''}${p.expiraEm ? `, expira ${p.expiraEm}` : ''}, ${p.ativo ? 'ativo' : 'inativo'}`);
       let enviado = '';
       if (eNovo && p.ativo && enviarEmail) {
         try { await enviarAcesso(p.email); enviado = ` Enviámos o email de acesso para ${p.email}.`; }
@@ -88,7 +92,7 @@ export default function Utilizadores() {
         <tbody>
           {lista.map((p) => (
             <tr key={p.email}>
-              <td>{p.nome?.trim() || <b>Sem nome</b>}</td><td>{p.email}</td><td>{PAPEL_LABEL[p.papel]}</td><td>{NIVEL_LABEL[p.nivel]}</td>
+              <td>{p.nome?.trim() || <b>Sem nome</b>}</td><td>{p.email}</td><td>{PAPEL_LABEL[p.papel]}{resumoAcessos(p, hoje()).map((x) => <div key={x} className={`small${x === 'Expirado' ? '' : ' muted'}`}>{x === 'Expirado' ? <b>{x}</b> : x}</div>)}</td><td>{NIVEL_LABEL[p.nivel]}</td>
               <td>{p.comunidades.includes('*') ? 'Todas' : p.comunidades.map((c) => nomes.get(c) ?? c).join(', ')}</td>
               <td>{p.ativo ? 'Ativo' : 'Inativo'}</td>
               <td><button className="link" onClick={() => { setEnviarEmail(false); setEdit(p); }}>Editar</button> · {p.ativo && <><button className="link" onClick={() => void reenviar(p.email)} title="Envia o link de entrada no portal para este email">Enviar email de acesso</button> · </>}<button className="link" onClick={() => remover(p.email)}>Remover</button></td>
@@ -129,6 +133,30 @@ export default function Utilizadores() {
                 ))}
                 <p className="muted" style={{ margin: '6px 0 0' }}>Vale para tudo o que o utilizador vê no portal, dentro do seu nível de privacidade. É imposto nas regras da base de dados, não só no ecrã.</p>
               </fieldset>
+            )}
+            {edit.papel !== 'caf' && edit.papel !== 'registos' && (
+              <fieldset style={{ marginTop: 12, border: '1px solid #e6e6e6' }}>
+                <legend className="small">Acesso adicional</legend>
+                <label className="small"><input type="checkbox" checked={!!edit.registos} onChange={(e) => setEdit({ ...edit, registos: e.target.checked ? [] : undefined, ...(e.target.checked ? {} : { podeDelegar: undefined }) })} /> <b>Registos de presenças</b> (app Presenças e Registar presenças no portal)</label>
+                {edit.registos && <div style={{ marginTop: 6 }}>
+                  <span className="small muted" style={{ marginRight: 8 }}>Comunidades onde regista:</span>
+                  {(coms.dados ?? []).filter((c) => !c.especial && (c.ativo !== false || edit.registos!.includes(c.id))).map((c) => (
+                    <label key={c.id} className="small" style={{ marginRight: 12, whiteSpace: 'nowrap' }}>
+                      <input type="checkbox" checked={edit.registos!.includes(c.id)}
+                        onChange={(e) => setEdit({ ...edit, registos: e.target.checked ? [...edit.registos!, c.id] : edit.registos!.filter((x) => x !== c.id) })} /> {c.nome}
+                    </label>
+                  ))}
+                </div>}
+              </fieldset>
+            )}
+            {(edit.papel === 'registos' || (edit.papel !== 'caf' && !!edit.registos)) && !edit.delegadoPor && (
+              <label className="opcao" style={{ marginTop: 10 }}><input type="checkbox" checked={!!edit.podeDelegar} onChange={(e) => setEdit({ ...edit, podeDelegar: e.target.checked || undefined })} /> Pode delegar a app Presenças (cria acessos Registos, nível Público, nas suas comunidades, com data de expiração)</label>
+            )}
+            {edit.delegadoPor && (
+              <div className="nota" style={{ marginTop: 10 }}>
+                {`Acesso delegado por ${edit.delegadoPor}${edit.delegadoEm ? ` em ${edit.delegadoEm.slice(0, 10).split('-').reverse().join('/')}` : ''}.`}
+                <label className="campo" style={{ marginTop: 6, maxWidth: 220 }}>Expira em<input type="date" value={edit.expiraEm ?? ''} onChange={(e) => setEdit({ ...edit, expiraEm: e.target.value || undefined })} /></label>
+              </div>
             )}
             {!(perfis.dados ?? []).some((x) => x.email === edit.email.trim().toLowerCase()) && (
               <label className="opcao" style={{ marginTop: 10 }}><input type="checkbox" checked={enviarEmail} onChange={(e) => setEnviarEmail(e.target.checked)} /> Enviar o email de acesso ao portal (link de entrada, sem senha)</label>

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { CampoData, Estado, Modal, mensagemErro, useCarregar, useFiltros } from '../components/ui';
 import { lerConfigAssistencia, listarComunidades, listarExcecoes, listarLotes } from '../lib/db';
+import { comunidadesDeRegisto } from '../lib/acessoRegistos';
 import { registosEmFalta, totalEmFalta, type FaltasComunidade } from '../lib/domingos';
 import { dataPT, hoje, norm, num } from '../lib/format';
 import { comunidadesDoUtilizador, duplicadosPresenca, filtrarLotesPresenca, type FiltroPresencas, eRegistoDoPortal, resumoRegistoPresenca, type EntradaPresenca } from '../lib/presencas';
@@ -19,14 +20,15 @@ const dataHora = (iso: string) => { const d = new Date(iso); return Number.isNaN
 export function useComunidadesDoUtilizador() {
   const { acesso } = useAuth();
   const coms = useCarregar(listarComunidades, []);
-  return { ...coms, dados: coms.dados ? comunidadesDoUtilizador(coms.dados, acesso?.comunidades ?? []) : undefined };
+  // Comunidades onde regista: as do perfil Registos ou as do acesso adicional (Master e CAF: todas).
+  return { ...coms, dados: coms.dados ? comunidadesDoUtilizador(coms.dados, acesso ? comunidadesDeRegisto(acesso) : []) : undefined };
 }
 
 /** Lotes de presenças do ano nas comunidades do utilizador. */
 export function useLotesPresencas(ano: number) {
   const { acesso } = useAuth();
   // ano 0: nada a carregar (ex.: a app Presenças já tem o ano atual).
-  return useCarregar(() => (ano ? listarLotes(acesso!, 'assistencia', ano, false) : Promise.resolve([])), [ano, acesso?.email]);
+  return useCarregar(() => (ano ? listarLotes({ ...acesso!, comunidades: comunidadesDeRegisto(acesso!) }, 'assistencia', ano, false) : Promise.resolve([])), [ano, acesso?.email]);
 }
 
 /** Formulário de registo, equivalente ao Jotform "CCLX : Registo de Presenças". Só grava no portal. */

@@ -1,5 +1,5 @@
 import {
-  addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, where, writeBatch,
+  addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, Timestamp, where, writeBatch,
   type QueryConstraint,
 } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -17,6 +17,11 @@ export interface Acesso {
   papel: Perfil['papel'];
   nivel: Nivel;
   comunidades: string[];
+  /** Acesso adicional "Registos de presenças" (comunidades), marca de delegação e dados de uma delegação. */
+  registos?: string[];
+  podeDelegar?: boolean;
+  delegadoPor?: string;
+  expiraEm?: string;
 }
 
 const todas = (a: Acesso) => a.comunidades.includes('*');
@@ -49,9 +54,38 @@ export async function lerPerfil(email: string): Promise<Perfil | null> {
 }
 export const listarPerfis = () => lista<Perfil & { id: string }>('users');
 /** Grava o perfil e o índice de acessos usado pelo login (só Master). */
+/** Fim do dia da data de expiração (hora de Lisboa), como Timestamp: é o que as regras do Firestore comparam. */
+export const expiraEmTs = (d: string) => { const [a, m, dia] = d.split('-').map(Number); return Timestamp.fromDate(new Date(a, m - 1, dia, 23, 59, 59)); };
+/** Firestore não aceita undefined: tira os campos vazios e acrescenta o Timestamp da expiração. */
+const docPerfil = (p: Perfil) => {
+  const o: Record<string, unknown> = { ...p, email: p.email.toLowerCase() };
+  for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k];
+  if (p.expiraEm) o.expiraEmTs = expiraEmTs(p.expiraEm); else delete o.expiraEmTs;
+  return o;
+};
 export async function gravarPerfil(p: Perfil) {
-  await setDoc(doc(db, 'users', p.email.toLowerCase()), { ...p, email: p.email.toLowerCase() });
+  await setDoc(doc(db, 'users', p.email.toLowerCase()), docPerfil(p));
   await (await import('./acessos')).atualizarAcesso(p.email, !!p.ativo);
+}
+/** Delegações feitas por mim (app Presenças). */
+export async function listarDelegacoes(meu: string): Promise<Perfil[]> {
+  return (await getDocs(query(collection(db, 'users'), where('delegadoPor', '==', meu.toLowerCase())))).docs.map((d) => ({ ...d.data(), email: d.id }) as Perfil)
+    .sort((a, b) => (a.nome ?? a.email).localeCompare(b.nome ?? b.email, 'pt'));
+}
+/** Cria a delegação (perfil e entrada do índice de acessos). Não grava por cima de um perfil que já exista. */
+export async function criarDelegacao(p: Perfil) {
+  try { await setDoc(doc(db, 'users', p.email), docPerfil(p)); }
+  catch (e) {
+    if ((e as { code?: string }).code === 'permission-denied') throw new Error(`Não foi possível delegar a ${p.email}: este email pode já ter acesso ao portal. Fale com o Master.`);
+    throw e;
+  }
+  const { chaveAcesso } = await import('./acessos');
+  try { await setDoc(doc(db, 'acessos', await chaveAcesso(p.email)), { ativo: true, delegadoPor: p.delegadoPor }); } catch { /* o Master volta a construir o índice */ }
+}
+export async function apagarDelegacao(email: string) {
+  await deleteDoc(doc(db, 'users', email.toLowerCase()));
+  const { chaveAcesso } = await import('./acessos');
+  try { await deleteDoc(doc(db, 'acessos', await chaveAcesso(email))); } catch { /* entrada já reconstruída pelo Master */ }
 }
 export async function apagarPerfil(email: string) {
   await deleteDoc(doc(db, 'users', email.toLowerCase()));

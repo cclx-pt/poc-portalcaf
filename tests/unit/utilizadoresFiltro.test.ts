@@ -30,3 +30,22 @@ describe('Utilizadores: filtros', () => {
     expect(emails({})).toHaveLength(4);
   });
 });
+
+import { erroPerfil, resumoAcessos } from '../../src/lib/perfis';
+describe('Utilizadores: acesso adicional e delegação', () => {
+  const base = p({ email: 'ana@x.pt', nome: 'Ana', papel: 'tesoureiro', comunidades: ['moita'] });
+  it('o acesso adicional de registos precisa de comunidades', () => {
+    expect(erroPerfil({ ...base, registos: [] })).toMatch(/Registos de presenças/);
+    expect(erroPerfil({ ...base, registos: ['moita'] })).toBeNull();
+  });
+  it('só delega quem regista presenças', () => {
+    expect(erroPerfil({ ...base, podeDelegar: true })).toMatch(/delegar/);
+    expect(erroPerfil({ ...base, registos: ['moita'], podeDelegar: true })).toBeNull();
+    expect(erroPerfil({ ...base, papel: 'caf', comunidades: ['*'], podeDelegar: true })).toMatch(/delegar/);
+  });
+  it('resumo para a lista: acessos, delegação e expiração', () => {
+    expect(resumoAcessos({ ...base, registos: ['moita'], podeDelegar: true }, '2026-12-02')).toEqual(['+ Registos', 'Pode delegar']);
+    expect(resumoAcessos({ ...base, papel: 'registos', delegadoPor: 'rui@x.pt', expiraEm: '2026-12-31' }, '2026-12-02')).toEqual(['Delegado por rui@x.pt até 31/12/2026']);
+    expect(resumoAcessos({ ...base, papel: 'registos', delegadoPor: 'rui@x.pt', expiraEm: '2026-12-01' }, '2026-12-02')).toEqual(['Delegado por rui@x.pt até 01/12/2026', 'Expirado']);
+  });
+});
