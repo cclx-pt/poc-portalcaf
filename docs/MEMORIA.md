@@ -8,7 +8,7 @@
 
 - **Em produção:** https://portalcaf.cclx.pt/ com 103 PRs (102 integrados; o #25 foi fechado sem integrar).
 - **Grupos do menu:** Painel · Dados Externos (Contribuir, Depósitos, Reembolsos, Entradas em conjunto) · Tesouraria (Bancos, Reconciliação, Custos Fixos, Orçamento, Fecho, Exportação) · Análise (Demonstração de resultados, Comparação, Relatório custos x entradas) · Registos (Presenças por evento, Registar presenças, Registos em falta, Batismos e Conversões em desenvolvimento) · Administração (Configuração, Utilizadores, Auditoria, Peso das comunidades, Pessoas, Bugs e melhorias).
-- **Telemóvel:** `#/presencas` (app Presenças. v2, Midnight & Lime) em paralelo com `#/registar` (v1). Falta decidir quando a v2 passa a ser o link principal (uma linha: redirecionar `#/registar` e o perfil Registos).
+- **Telemóvel:** `#/presencas` (app Presenças. v2, Midnight & Lime) é a única app de presenças. A v1 (`#/registar`) foi retirada a 02/12/2026; os links antigos e o perfil Registos vão para `#/presencas`.
 - **Dados:** Jotform sincronizado 4 vezes por dia (só leitura). Extratos CGD e Santander carregados no browser. Pagamentos IFTHENPAY importados à mão (Excel). Classificação da tesouraria de janeiro a outubro de 2026 importável na Reconciliação (PR #102).
 
 ## 2. Pendentes conhecidos
@@ -164,6 +164,9 @@ Data = dia da integração em `main`. Os detalhes completos estão em cada PR no
 - **#102** Importar a classificação da tesouraria (Excel) como proposta; cria categorias, centros de custo, projetos, fornecedores e contas analíticas em falta.
 - **#103** App Presenças. (v2) em `#/presencas`; regras do registo partilhadas com o v1 (`useRegistoPresenca`).
 - **#104** Instruções para agentes (Copilot, Claude), esta memória e os documentos de segurança.
+- **#121** Retirada a app de presenças v1 (`#/registar`, RegistoRapido): fica só a v2 `#/presencas`; `#/registar` redireciona para lá e o perfil Registos entra lá. O registo de presenças dentro do portal (Registos › Registar presenças) mantém-se.
+- **#120** Mudar o nome de uma categoria dava "Sem permissão": os custos fixos passam a ser lidos pela consulta por nível e comunidade (as regras não deixam listar a coleção toda).
+- **#119** Retirado o campo Conta SNC-ESNL do formulário das categorias (por agora; os valores gravados mantêm-se).
 - **#118** Nova categoria (ADM-01.1): primeiro o tipo (Despesa por omissão), depois a rubrica do plano desse tipo; o código é sempre o seguinte ao maior da rubrica (não se escolhe) e o nome é o código + o texto escrito.
 - **#117** Configuração: mudar o nome de uma categoria (o código e o tipo não mudam; o nome tem de começar pelo código). O nome novo passa para os extratos dos meses abertos, custos fixos, regras e orçamentos; o antigo fica em `nomesAnteriores` e os meses fechados (que não mudam) contam no nome novo nos resumos, na tradução do Jotform e na exportação.
 - **#116** Login por link: o link do email volta à página de onde foi pedido (ex.: #/presencas). A página vai no próprio link (`?destino=`), e o HashRouter é avisado com popstate (antes ficava sempre na raiz).

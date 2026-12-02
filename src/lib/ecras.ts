@@ -39,7 +39,6 @@ export const ECRAS: Record<string, Ecra> = {
   '/pesos': { codigo: 'ADM-05', nome: 'Peso das comunidades' },
   '/pessoas': { codigo: 'ADM-06', nome: 'Pessoas (dados de referência)' },
   '/publico': { codigo: 'EXT-02', nome: 'Página pública' },
-  '/registar': { codigo: 'EXT-03', nome: 'Registo de presenças (link direto)' },
 };
 
 /** O ecrã de login aparece em qualquer endereço; tem código próprio. */

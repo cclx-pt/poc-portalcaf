@@ -12,7 +12,6 @@ import Assistencia from './pages/Assistencia';
 import DemonstracaoResultados from './pages/DemonstracaoResultados';
 import RegistoEvento from './pages/RegistoEvento';
 import RegistarPresencas from './pages/RegistarPresencas';
-import RegistoRapido from './pages/RegistoRapido';
 import RegistosEmFalta from './pages/RegistosEmFalta';
 import Comparacao from './pages/Comparacao';
 import Relatorio from './pages/Relatorio';
@@ -38,18 +37,9 @@ function Protegido() {
   const { carregando, acesso } = useAuth();
   if (carregando) return <div className="login"><p className="muted">A carregar…</p></div>;
   if (!acesso) return <Login />;
-  // O perfil Registos só tem a área de registo de presenças (link direto, sem menu).
-  if (acesso.papel === 'registos') return <Navigate to="/registar" replace />;
+  // O perfil Registos só tem a app Presenças (#/presencas).
+  if (acesso.papel === 'registos') return <Navigate to="/presencas" replace />;
   return <FiltrosProvider><Layout /></FiltrosProvider>;
-}
-
-/** Link direto /registar: pede login se preciso e volta ao formulário; layout mínimo (telemóvel e computador). */
-function ProtegidoRegisto() {
-  const { carregando, acesso, pode } = useAuth();
-  if (carregando) return <div className="login"><p className="muted">A carregar…</p></div>;
-  if (!acesso) return <Login />;
-  if (!pode('registar')) return <Navigate to="/" replace />;
-  return <RegistoRapido />;
 }
 
 function Se({ acao, nivel, children }: { acao?: Acao; nivel?: 'privado' | 'confidencial'; children: ReactElement }) {
@@ -65,7 +55,8 @@ export default function App() {
       <SaidaSemGravarProvider>
         <Routes>
           <Route path="/publico" element={<Publico />} />
-          <Route path="/registar" element={<ProtegidoRegisto />} />
+          {/* A versão anterior (#/registar) foi retirada (02/12/2026): os links antigos abrem a app Presenças. */}
+          <Route path="/registar/*" element={<Navigate to="/presencas" replace />} />
           <Route path="/presencas/*" element={<Suspense fallback={<div className="login"><p className="muted">A carregar…</p></div>}><PresencasApp /></Suspense>} />
           <Route element={<Protegido />}>
             <Route index element={<Painel />} />

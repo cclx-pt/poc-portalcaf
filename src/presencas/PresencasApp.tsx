@@ -23,7 +23,7 @@ const lerChave = () => { try { return window.localStorage.getItem(CHAVE_COMUNIDA
 
 /**
  * Presenças. (v2): app de registo de presenças para telemóvel (portalcaf.cclx.pt/#/presencas).
- * Mesmas regras, dados e permissões do registo do portal (#/registar); só muda a experiência.
+ * Mesmas regras, dados e permissões do registo de presenças do portal. Substituiu a versão anterior (#/registar), retirada a 02/12/2026.
  */
 export default function PresencasApp() {
   const { carregando, acesso, pode } = useAuth();
@@ -106,7 +106,6 @@ function Shell() {
             <p className="pz-muted pz-peq">{acesso && PAPEL_LABEL[acesso.papel]}</p>
           </div>
           {acesso?.papel !== 'registos' && <a className="pz-btn claro bloco" href="#/">Abrir o portal CAF</a>}
-          <a className="pz-btn claro bloco" href="#/registar">Usar a versão anterior</a>
           <button className="pz-btn escuro bloco" onClick={() => void sair()}>Sair</button>
         </Painel>
       )}
