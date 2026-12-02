@@ -1,9 +1,10 @@
 /** Mudar o nome de uma categoria nos dados guardados (Firestore). Funções puras em renomearCategoria.ts. */
 import { collection, doc, getDocs, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
+import { listarCustosFixos, type Acesso } from './db';
 import type { RegraBanco } from './classificacaoBanco';
 import { renomearEmCustos, renomearEmLotesBanco, renomearEmOrcamento, renomearEmRegras } from './renomearCategoria';
-import type { BancoLote, CustoFixo, Fecho, Orcamento } from './types';
+import type { BancoLote, Fecho, Orcamento } from './types';
 
 const todos = async <T,>(col: string) => (await getDocs(collection(db, col))).docs.map((d) => ({ ...d.data(), id: d.id }) as T & { id: string });
 /** Firestore não aceita undefined. */
@@ -21,11 +22,14 @@ export interface ResultadoRenomear { lotesBanco: number; lotesFechados: number; 
 
 /**
  * Troca o nome antigo pelo novo nos movimentos dos meses abertos, custos fixos, regras dos extratos e orçamentos.
- * Os meses fechados não mudam (contam no nome novo pelos `nomesAnteriores` da categoria).
+ * Os meses fechados não mudam (contam no nome novo pelos `nomesAnteriores` da categoria), nem os custos fixos que
+ * a pessoa não pode ver (nível acima do seu): também contam no nome novo pelos `nomesAnteriores`.
  */
-export async function renomearCategoriaNosDados(antigo: string, novo: string): Promise<ResultadoRenomear> {
+export async function renomearCategoriaNosDados(antigo: string, novo: string, acesso: Acesso): Promise<ResultadoRenomear> {
   const [banco, fechos, custos, regras, orcamentos] = await Promise.all([
-    todos<BancoLote>('banco_lotes'), todos<Fecho>('fechos'), todos<CustoFixo>('custos_fixos'), todos<RegraBanco>('regras_banco'), todos<Orcamento>('orcamentos'),
+    todos<BancoLote>('banco_lotes'), todos<Fecho>('fechos'),
+    // Custos fixos pela consulta por nível e comunidade: as regras do Firestore não deixam listar a coleção toda.
+    listarCustosFixos(acesso), todos<RegraBanco>('regras_banco'), todos<Orcamento>('orcamentos'),
   ]);
   const fechados = new Set(fechos.filter((f) => f.estado === 'fechado').map((f) => f.periodo ?? f.id));
   const lotes = renomearEmLotesBanco(banco, antigo, novo);
