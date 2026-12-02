@@ -48,9 +48,9 @@ Prova de conceito (PoC) funcional, com a identidade visual CAF (preto, branco e 
 | CAF | Toda a CCLX | Criar, alterar e apagar entidades e custos fixos; importar; bancos; aprovar orçamento; fechar meses; publicar |
 | Tesoureiro | A sua comunidade | Só consultar |
 | Leitura | Comunidades atribuídas | Consultar até ao nível definido |
-| Registos | Comunidades atribuídas (ou todas) | Só a área de presenças: registar novas e consultar as das suas comunidades. Sem dados financeiros. Entra pelo link direto |
+| Registos | Comunidades atribuídas (ou todas) | Só a área de presenças: registar novas e consultar as das suas comunidades. Sem dados financeiros. Entra na app Presenças (`#/presencas`) |
 
-**Link direto de registo:** `https://portalcaf.cclx.pt/#/registar` (mesmo login; pede login se for preciso e volta ao formulário). Layout mínimo sem menu, para telemóvel e computador, com os separadores *Novo registo* e *Consultar*. Master e CAF também o podem usar. Os registos do perfil Registos aparecem logo no mapa de presenças e nos domingos em falta; as médias atualizam no próximo cálculo (Master "Calcular" ou sincronização), porque recalcular os resumos exige dados financeiros.
+**App de presenças no telemóvel:** `https://portalcaf.cclx.pt/#/presencas` (app Presenças., mesmo login; pede login se for preciso e volta à app). O perfil Registos entra diretamente aqui; Master e CAF também a podem usar. A versão anterior (`#/registar`) foi retirada a 02/12/2026 e os links antigos abrem a app Presenças. Os registos do perfil Registos aparecem logo no mapa de presenças e nos domingos em falta; as médias atualizam no próximo cálculo (Master "Calcular" ou sincronização), porque recalcular os resumos exige dados financeiros.
 
 Níveis: **Público** (sem login, só totais de meses fechados, grupos com menos de 3 registos escondidos, vencimentos dentro de "Custos de funcionamento"), **Privado** (detalhe com pseudónimos, sem nomes/NIF/email/IBAN), **Confidencial** (tudo).
 A privacidade é imposta nas [regras do Firestore](firestore.rules), testadas em [tests/rules](tests/rules).

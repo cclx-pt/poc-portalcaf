@@ -318,7 +318,7 @@ Recomendação: exportação periódica (por exemplo, mensal, depois do fecho) c
 | CAF | Toda a CCLX | Entidades, custos fixos, bancos, reconciliação, orçamento, fecho, exportação |
 | Tesoureiro | A sua comunidade | Consulta |
 | Leitura | Comunidades atribuídas | Consulta até ao nível definido |
-| Registos | Comunidades atribuídas | Só presenças (link direto `#/registar`) |
+| Registos | Comunidades atribuídas | Só presenças (app `#/presencas`) |
 
 As permissões existem em dois sítios, com papéis diferentes:
 

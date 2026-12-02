@@ -197,16 +197,6 @@ describe('páginas', () => {
     expect(html).not.toContain('Almada');
   });
 
-  it('Link direto /registar: separadores Novo registo e Consultar, sem dados financeiros', async () => {
-    AUTH.atual = { acesso: { email: 'r@x.pt', papel: 'registos', nivel: 'publico', comunidades: ['porto'] }, pode: (a: string) => a === 'registar', temNivel: () => false, sair: vi.fn() };
-    const { default: RegistoRapido } = await import('../../src/pages/RegistoRapido');
-    const html = renderToString(<RegistoRapido />);
-    AUTH.atual = { acesso: MASTER_ACESSO, pode: () => true, temNivel: () => true };
-    for (const t of ['Novo registo', 'Consultar', 'Registo de presenças', 'r@x.pt', 'Sair', 'Guardar registo', 'Porto']) expect(html).toContain(t);
-    for (const t of ['Almada', '€', 'Entradas', 'Painel']) expect(html).not.toContain(t);
-    if (process.env.GUARDAR_HTML) (await import('node:fs')).writeFileSync('/tmp/smoke/registo-rapido.html', html);
-  });
-
   it('Lista de presenças: uma linha por registo com todas as contagens, sem expandir', async () => {
     const { ListaPresencas } = await import('../../src/pages/RegistarPresencas');
     const l = lote('assistencia', 'almada', 11, [

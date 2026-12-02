@@ -7,7 +7,7 @@ Contexto completo e histórico: [`docs/MEMORIA.md`](../docs/MEMORIA.md). Arquite
 
 Portal financeiro e administrativo do **CAF** (Conselho Administrativo e Financeiro) da **CCLX**, uma igreja com várias comunidades locais. Junta os dados do Jotform (Contribuir, depósitos de coletas, reembolsos, presenças), os extratos bancários (CGD e Santander) e os pagamentos IFTHENPAY, classifica tudo com o plano financeiro e produz resultados por comunidade, orçamento, fecho mensal e uma página pública.
 
-- Aplicação: https://portalcaf.cclx.pt/ (GitHub Pages, domínio próprio). App de presenças no telemóvel: `#/presencas` (v2) e `#/registar` (v1).
+- Aplicação: https://portalcaf.cclx.pt/ (GitHub Pages, domínio próprio). App de presenças no telemóvel: `#/presencas` (a antiga `#/registar` foi retirada a 02/12/2026 e redireciona para lá).
 - Repositório **público**: `cclx-pt/poc-portalcaf`. Nunca escrever segredos, dados pessoais ou nomes de pessoas em código, commits, PRs, logs ou documentos.
 - Firebase: projeto `cclx-caf-portal` (Authentication por link de email + Cloud Firestore, plano gratuito Spark, `europe-west1`). Sem servidor próprio nem Cloud Functions.
 
