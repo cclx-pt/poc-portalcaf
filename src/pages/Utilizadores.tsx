@@ -5,7 +5,7 @@ import { sendSignInLinkToEmail } from 'firebase/auth';
 import { auth } from '../firebase';
 import { apagarPerfil, auditar, gravarPerfil, listarComunidades, listarPerfis } from '../lib/db';
 import { urlRegresso } from './Login';
-import { erroPerfil } from '../lib/perfis';
+import { erroPerfil, filtrarPerfis, type FiltroPerfis } from '../lib/perfis';
 import { MASTER_EMAILS, NIVEIS, NIVEL_LABEL, PAPEL_LABEL, type Nivel, type Papel, type Perfil } from '../lib/types';
 
 const NIVEL_DEFEITO: Record<Papel, Nivel> = { master: 'confidencial', caf: 'confidencial', tesoureiro: 'privado', leitura: 'publico', registos: 'publico' };
@@ -18,6 +18,9 @@ export default function Utilizadores() {
   const [edit, setEdit] = useState<Perfil | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [enviarEmail, setEnviarEmail] = useState(true);
+  const [f, setF] = useState<FiltroPerfis>({ q: '', papel: '', comunidade: '', estado: '', semNome: false });
+  const lista = filtrarPerfis(perfis.dados ?? [], f);
+  const comFiltro = !!(f.q?.trim() || f.papel || f.comunidade || f.estado || f.semNome);
   /** Envia ao utilizador o email de acesso do portal (link de entrada, em português). Não guarda nada neste dispositivo. */
   async function enviarAcesso(email: string) {
     await sendSignInLinkToEmail(auth, email, { url: urlRegresso(), handleCodeInApp: true });
@@ -56,16 +59,34 @@ export default function Utilizadores() {
       <div className="linha" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
         <div>
           <h1>Utilizadores</h1>
-          <p className="muted">Master (fixos): {MASTER_EMAILS.join(', ')}. O CAF vê toda a organização; o tesoureiro e a leitura veem tudo ou só as comunidades escolhidas; a leitura só consulta, até ao nível definido. O perfil Registos só regista e consulta presenças das suas comunidades, sem dados financeiros; entra pelo link direto <b>portalcaf.cclx.pt/#/registar</b> (telemóvel ou computador).</p>
+          <p className="muted">Master (fixos): {MASTER_EMAILS.join(', ')}. O CAF vê toda a organização; o tesoureiro e a leitura veem tudo ou só as comunidades escolhidas; a leitura só consulta, até ao nível definido. O perfil Registos só regista e consulta presenças das suas comunidades, sem dados financeiros; entra na app <b>portalcaf.cclx.pt/#/presencas</b> (telemóvel ou computador).</p>
         </div>
         <button onClick={() => { setEnviarEmail(true); setEdit(novo()); }}>Novo utilizador</button>
       </div>
       {msg && <div className="aviso">{msg}</div>}
+      <div className="filtros" role="search" aria-label="Filtrar utilizadores">
+        <label>Procurar<input value={f.q} placeholder="Nome ou email" onChange={(e) => setF({ ...f, q: e.target.value })} /></label>
+        <label>Perfil
+          <select value={f.papel} onChange={(e) => setF({ ...f, papel: e.target.value as FiltroPerfis['papel'] })}>
+            <option value="">Todos</option>{(['caf', 'tesoureiro', 'leitura', 'registos'] as Papel[]).map((x) => <option key={x} value={x}>{PAPEL_LABEL[x]}</option>)}
+          </select></label>
+        <label>Comunidade
+          <select value={f.comunidade} onChange={(e) => setF({ ...f, comunidade: e.target.value })}>
+            <option value="">Todas</option>{(coms.dados ?? []).filter((c) => !c.especial).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+          </select></label>
+        <label>Estado
+          <select value={f.estado} onChange={(e) => setF({ ...f, estado: e.target.value as FiltroPerfis['estado'] })}>
+            <option value="">Todos</option><option value="ativos">Ativos</option><option value="inativos">Inativos</option>
+          </select></label>
+        <label className="linha" style={{ alignSelf: 'flex-end', gap: 6 }}><input type="checkbox" checked={!!f.semNome} onChange={(e) => setF({ ...f, semNome: e.target.checked })} />Só sem nome</label>
+        {comFiltro && <button className="link" style={{ alignSelf: 'flex-end' }} onClick={() => setF({ q: '', papel: '', comunidade: '', estado: '', semNome: false })}>Limpar filtros</button>}
+      </div>
+      {!!perfis.dados?.length && <p className="small muted">{comFiltro ? `${lista.length} de ${perfis.dados.length} utilizadores` : `${perfis.dados.length} utilizadores`} (além dos Master)</p>}
       <Estado aCarregar={perfis.aCarregar} erro={perfis.erro} />
       <div className="tabela"><table>
         <thead><tr><th>Nome</th><th>Email</th><th>Perfil</th><th>Nível</th><th>Comunidades</th><th>Estado</th><th /></tr></thead>
         <tbody>
-          {(perfis.dados ?? []).map((p) => (
+          {lista.map((p) => (
             <tr key={p.email}>
               <td>{p.nome?.trim() || <b>Sem nome</b>}</td><td>{p.email}</td><td>{PAPEL_LABEL[p.papel]}</td><td>{NIVEL_LABEL[p.nivel]}</td>
               <td>{p.comunidades.includes('*') ? 'Todas' : p.comunidades.map((c) => nomes.get(c) ?? c).join(', ')}</td>
@@ -74,6 +95,7 @@ export default function Utilizadores() {
             </tr>
           ))}
           {!perfis.dados?.length && !perfis.aCarregar && <tr><td colSpan={7} className="muted">Ainda não há utilizadores além dos Master.</td></tr>}
+          {!!perfis.dados?.length && !lista.length && <tr><td colSpan={7} className="muted">Nenhum utilizador com estes filtros.</td></tr>}
         </tbody>
       </table></div>
       {edit && (

@@ -7,3 +7,16 @@ export function erroPerfil(p: Perfil): string | null {
   if (p.papel !== 'caf' && !p.comunidades.length) return 'Escolha "Todas" ou pelo menos uma comunidade.';
   return null;
 }
+
+export interface FiltroPerfis { q?: string; papel?: Perfil['papel'] | ''; comunidade?: string; estado?: 'ativos' | 'inativos' | ''; semNome?: boolean }
+const semAcentos = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** Filtros da lista de Utilizadores: texto (nome ou email), perfil, comunidade (com "todas" conta em qualquer uma), estado e sem nome. */
+export function filtrarPerfis(ps: Perfil[], f: FiltroPerfis): Perfil[] {
+  const q = semAcentos(f.q?.trim() ?? '');
+  return ps.filter((p) => (!q || semAcentos(`${p.nome ?? ''} ${p.email}`).includes(q))
+    && (!f.papel || p.papel === f.papel)
+    && (!f.comunidade || p.comunidades.includes('*') || p.comunidades.includes(f.comunidade))
+    && (!f.estado || (f.estado === 'ativos' ? p.ativo : !p.ativo))
+    && (!f.semNome || !p.nome?.trim()));
+}
