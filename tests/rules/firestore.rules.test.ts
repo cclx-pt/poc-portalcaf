@@ -421,7 +421,7 @@ describe('modelo novo: perfis e módulos (02/12/2026)', () => {
     await assertSucceeds(setDoc(doc(s, 'custos_fixos', 'moita-renda'), { comunidadeId: 'moita', nivel: 'privado', rubrica: 'Renda' }));
     await assertFails(setDoc(doc(s, 'custos_fixos', 'cdr-renda2'), { comunidadeId: 'caldas-da-rainha', nivel: 'privado', rubrica: 'Renda' }));
     await assertFails(setDoc(doc(s, 'custos_fixos', 'moita-venc'), { comunidadeId: 'moita', nivel: 'confidencial', rubrica: 'Vencimentos' }));
-    await assertSucceeds(setDoc(doc(s, 'fechos', '2026-05'), { estado: 'fechado' }));
+    await assertSucceeds(setDoc(doc(s, 'fechos', '2026-09'), { estado: 'fechado' }));
     await assertSucceeds(setDoc(doc(s, 'lotes', 'contribuir_2026_05_moita'), { origem: 'contribuir', comunidadeId: 'moita', periodo: '2026-05', registos: [] }));
     await assertFails(setDoc(doc(s, 'lotes', 'contribuir_2026_05_almada'), { origem: 'contribuir', comunidadeId: 'almada', periodo: '2026-05', registos: [] }));
     await assertSucceeds(setDoc(doc(s, 'lotes', 'assistencia_2026_05_moita'), { origem: 'assistencia', comunidadeId: 'moita', periodo: '2026-05', registos: [] }));
