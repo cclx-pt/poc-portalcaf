@@ -1,5 +1,5 @@
 rules_version = '2';
-
+ 
 // Portal CAF (CCLX): regras de segurança.
 // A privacidade é imposta aqui, não no ecrã.
 //
@@ -7,10 +7,10 @@ rules_version = '2';
 // (lista de comunidades) e a marca "podeDelegar" (delegar a app Presenças; decisão do CAF, 02/12/2026).
 // Níveis: publico (0), privado (1), confidencial (2).
 // Os perfis vivem em /users/{email}. Os Master estão fixos nesta lista.
-
+ 
 service cloud.firestore {
   match /databases/{database}/documents {
-
+ 
     // ---------- identidade ----------
     function signedIn() {
       return request.auth != null
@@ -33,12 +33,12 @@ service cloud.firestore {
     function isActive() { return isMaster() || (hasProfile() && profile().ativo == true && naoExpirou()); }
     function papel() { return isMaster() ? 'master' : profile().papel; }
     function hasRole(roles) { return isActive() && papel() in roles; }
-
+ 
     function nivelNum(n) { return n == 'confidencial' ? 2 : (n == 'privado' ? 1 : 0); }
     function myNivel() { return isMaster() ? 2 : nivelNum(profile().nivel); }
     function allScope() { return isMaster() || profile().comunidades.hasAny(['*']); }
     function inScope(c) { return allScope() || profile().comunidades.hasAny([c]); }
-
+ 
     // Registo de presenças: perfil Registos nas suas comunidades; os outros pelo acesso adicional (campo registos).
     // Master e CAF registam pelas regras gerais (canWriteCommunity).
     function regComunidades() { return papel() == 'registos' ? profile().comunidades : profile().get('registos', []); }
@@ -60,7 +60,7 @@ service cloud.firestore {
         && d.comunidades is list && d.comunidades.size() > 0 && !d.comunidades.hasAny(['*'])
         && (regComunidades().hasAny(['*']) || regComunidades().hasAll(d.comunidades));
     }
-
+ 
     // Quem pode alterar dados importados: só master e CAF (a importação normal é automática, pelo servidor).
     // O tesoureiro só consulta a sua comunidade.
     function canWriteCommunity(c) {
@@ -72,7 +72,7 @@ service cloud.firestore {
         || !exists(/databases/$(database)/documents/fechos/$(p))
         || get(/databases/$(database)/documents/fechos/$(p)).data.estado != 'fechado';
     }
-
+ 
     // ---------- índice de acessos (login) ----------
     // Por email cifrado (SHA-256): diz só se o acesso está ativo. Lê-se um a um sem login (o ecrã de login
     // confirma o email antes de enviar o link), mas não se lista. Só o Master escreve.
@@ -84,7 +84,7 @@ service cloud.firestore {
         && request.resource.data.ativo == true && request.resource.data.delegadoPor == myEmail();
       allow delete: if podeDelegar() && resource.data.get('delegadoPor', '') == myEmail();
     }
-
+ 
     // ---------- utilizadores ----------
     match /users/{email} {
       allow read: if isMaster() || hasRole(['caf']) || (signedIn() && myEmail() == email);
@@ -94,7 +94,7 @@ service cloud.firestore {
       allow create: if podeDelegar() && delegacaoValida(email, request.resource.data);
       allow delete: if podeDelegar() && resource.data.get('delegadoPor', '') == myEmail();
     }
-
+ 
     // ---------- entidades (configuração): só master e CAF alteram ----------
     // Apagar só é permitido na aplicação quando a entidade não tem dados; caso contrário desativa-se (ativo = false).
     match /comunidades/{id} { allow read: if isActive(); allow write: if hasRole(['master', 'caf']); }
@@ -104,7 +104,7 @@ service cloud.firestore {
     match /dimensoes/{id}   { allow read: if isActive(); allow write: if hasRole(['master', 'caf']); }
     // Regras de classificação dos extratos (texto do banco → categoria, fornecedor, centro de custo).
     match /regras_banco/{id} { allow read: if isActive(); allow write: if hasRole(['master', 'caf']); }
-
+ 
     // ---------- dados de origem (Jotform), em lotes mensais ----------
     // Confidencial: com nomes, NIF, email, IBAN.
     match /lotes_conf/{id} {
@@ -128,20 +128,20 @@ service cloud.firestore {
         && (resource == null || (resource.data.origem == 'assistencia' && resource.data.comunidadeId == request.resource.data.comunidadeId));
       allow delete: if hasRole(['master', 'caf']) && periodOpen(resource.data.periodo);
     }
-
+ 
     // ---------- bancos (contas centrais): só master e CAF ----------
     match /banco_lotes/{id} {
       allow read: if hasRole(['master', 'caf']);
       allow create, update: if hasRole(['master', 'caf']) && periodOpen(request.resource.data.periodo);
       allow delete: if hasRole(['master', 'caf']) && periodOpen(resource.data.periodo);
     }
-
+ 
     // ---------- custos fixos ----------
     match /custos_fixos/{id} {
       allow read: if isActive() && myNivel() >= nivelNum(resource.data.nivel) && inScope(resource.data.comunidadeId);
       allow write: if hasRole(['master', 'caf']);
     }
-
+ 
     // ---------- resumos calculados ----------
     match /resumos/{id} {
       allow read: if isActive() && myNivel() >= 1 && inScope(resource.data.comunidadeId);
@@ -157,7 +157,7 @@ service cloud.firestore {
       allow read: if isActive();
       allow write: if hasRole(['master', 'caf']);
     }
-
+ 
     // ---------- orçamento, fechos ----------
     match /orcamentos/{id} {
       allow read: if isActive() && myNivel() >= 1;
@@ -171,20 +171,20 @@ service cloud.firestore {
       allow read: if isActive();
       allow write: if hasRole(['master', 'caf']);
     }
-
+ 
     // ---------- configuração geral (ex.: tipo de evento que conta como celebração de domingo) ----------
     match /config/{id} {
       allow read: if isActive();
       allow write: if isMaster();
     }
-
+ 
     // Interruptor do registo de bugs e melhorias: Master e CAF ligam e desligam (soma-se à regra de config acima).
     // O "Analisar agora" e os campos da automação ficam só para o Master (regra de config acima).
     match /config/pedidos {
       allow write: if hasRole(['caf'])
         && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasOnly(['ativo', 'alteradoPor', 'alteradoEm']);
     }
-
+ 
     // ---------- bugs e melhorias (registados no rodapé de cada ecrã) ----------
     // Qualquer utilizador ativo regista, em seu nome, como "novo", se o registo estiver ligado.
     // Lê os seus; Master e CAF leem todos, mudam estado, prioridade e nota, e apagam.
@@ -212,35 +212,35 @@ service cloud.firestore {
             || (resource.data.planoEstado == 'proposto' && request.resource.data.planoEstado in ['aprovado', 'rejeitado']));
       allow delete: if hasRole(['master', 'caf']);
     }
-
+ 
     // ---------- pessoas: dados de referência confidenciais (nome, telefone, NIF, e-mail, comunidade) ----------
     match /pessoas/{id} {
       allow read, write: if hasRole(['master', 'caf']);
     }
-
+ 
     // ---------- peso de cada comunidade (repartição dos gerais e da bolsa geral), por mês ----------
     match /pesos/{periodo} {
       allow read: if isActive();
       allow write: if hasRole(['master', 'caf']);
     }
-
+ 
     // ---------- exceções de assistência (domingos sem assistência esperada) ----------
     match /assistencia_excecoes/{id} {
       allow read: if isActive();
       allow write: if hasRole(['master', 'caf']);
     }
-
+ 
     // ---------- auditoria: só acrescentar ----------
     match /auditoria/{id} {
       allow read: if hasRole(['master', 'caf']);
       allow create: if isActive() && request.resource.data.quem == myEmail();
     }
-
+ 
     // ---------- segredos: chave da API Jotform, só master ----------
     match /segredos/{id} {
       allow read, write: if isMaster();
     }
-
+ 
     // ---------- estado da sincronização (escrito pelo servidor e pela sincronização forçada do Master) ----------
     match /estado/{id} {
       allow read: if isActive();
@@ -248,3 +248,4 @@ service cloud.firestore {
     }
   }
 }
+ 
