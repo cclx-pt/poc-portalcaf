@@ -29,38 +29,48 @@ service cloud.firestore {
     function hasProfile() { return signedIn() && exists(profilePath()); }
     function profile() { return get(profilePath()).data; }
     // Acesso com data de expiração (delegações): deixa de valer depois do fim desse dia.
-    function naoExpirou() { return !('expiraEmTs' in profile()) || request.time < profile().expiraEmTs; }
-    function isActive() { return isMaster() || (hasProfile() && profile().ativo == true && naoExpirou()); }
+    // As funções com sufixo P recebem o perfil já lido (p), para não repetir avaliações
+    // (o Firestore limita cada pedido a 1000 expressões avaliadas).
+    function ativoP(p) { return p.get('ativo', false) == true && (!('expiraEmTs' in p) || request.time < p.expiraEmTs); }
+    function isActive() { return isMaster() || (hasProfile() && ativoP(profile())); }
     // Modelo novo (02/12/2026): perfil admin | supervisor | basic + módulos com nível ver | editar | aprovar.
     // Transição: um Admin conta como CAF nas regras antigas; os módulos acrescentam permissões ao papel antigo.
     function perfilNovo() { return isMaster() ? 'master' : profile().get('perfil', ''); }
-    function papel() { return isMaster() ? 'master' : (perfilNovo() == 'admin' ? 'caf' : profile().get('papel', '')); }
+    function papelP(p) { return p.get('perfil', '') == 'admin' ? 'caf' : p.get('papel', ''); }
+    function papel() { return isMaster() ? 'master' : papelP(profile()); }
     function nivelMod(n) { return n == 'aprovar' ? 3 : (n == 'editar' ? 2 : (n == 'ver' ? 1 : 0)); }
     // Master e Admin: tudo; Configuração só eles; os outros pelo mapa de módulos.
-    function modNivel(m) {
-      return (isMaster() || perfilNovo() == 'admin') ? 3
-        : (m == 'configuracao' ? 0 : nivelMod(profile().get('modulos', {}).get(m, '')));
+    function modNivelP(p, m) {
+      return p.get('perfil', '') == 'admin' ? 3
+        : (m == 'configuracao' ? 0 : nivelMod(p.get('modulos', {}).get(m, '')));
     }
-    function podeMod(m, n) { return isActive() && modNivel(m) >= nivelMod(n); }
-    function hasRole(roles) { return isActive() && papel() in roles; }
+    function podeModP(p, m, n) { return ativoP(p) && modNivelP(p, m) >= nivelMod(n); }
+    function podeMod(m, n) { return isMaster() || (hasProfile() && podeModP(profile(), m, n)); }
+    function hasRoleP(p, roles) { return ativoP(p) && papelP(p) in roles; }
+    function hasRole(roles) { return isMaster() ? 'master' in roles : (hasProfile() && hasRoleP(profile(), roles)); }
  
     function nivelNum(n) { return n == 'confidencial' ? 2 : (n == 'privado' ? 1 : 0); }
     function myNivel() { return isMaster() ? 2 : nivelNum(profile().nivel); }
+    function inScopeP(p, c) { return p.comunidades.hasAny(['*']) || p.comunidades.hasAny([c]); }
     function allScope() { return isMaster() || profile().comunidades.hasAny(['*']); }
-    function inScope(c) { return allScope() || profile().comunidades.hasAny([c]); }
+    function inScope(c) { return isMaster() || inScopeP(profile(), c); }
  
-    // Registo de presenças: perfil Registos nas suas comunidades; os outros pelo acesso adicional (campo registos).
+    // Registo de presenças: perfil Registos (ou Registos Editar) nas suas comunidades; os outros pelo acesso adicional (campo registos).
     // Master e CAF registam pelas regras gerais (canWriteCommunity).
-    function regComunidades() {
-      return (papel() == 'registos' || modNivel('registos') >= 2) ? profile().comunidades : profile().get('registos', []);
+    function regComunidadesP(p) {
+      return (p.get('papel', '') == 'registos' || modNivelP(p, 'registos') >= 2) ? p.comunidades : p.get('registos', []);
     }
-    function podeRegistar() { return !isMaster() && isActive() && regComunidades().size() > 0; }
-    function regScope(c) { return podeRegistar() && (regComunidades().hasAny(['*']) || regComunidades().hasAny([c])); }
+    function regComunidades() { return regComunidadesP(profile()); }
+    function regInP(l, c) { return l.size() > 0 && (l.hasAny(['*']) || l.hasAny([c])); }
+    function podeRegistarP(p) { return ativoP(p) && regComunidadesP(p).size() > 0; }
+    function podeRegistar() { return !isMaster() && hasProfile() && podeRegistarP(profile()); }
+    function regScope(c) { return !isMaster() && hasProfile() && ativoP(profile()) && regInP(regComunidadesP(profile()), c); }
     // Delegar a app Presenças: marca podeDelegar, regista presenças, não é CAF e não é um delegado.
-    function podeDelegar() {
-      return podeRegistar() && papel() != 'caf'
-        && profile().get('podeDelegar', false) == true && profile().get('delegadoPor', '') == '';
+    function podeDelegarP(p) {
+      return podeRegistarP(p) && papelP(p) != 'caf'
+        && p.get('podeDelegar', false) == true && p.get('delegadoPor', '') == '';
     }
+    function podeDelegar() { return !isMaster() && hasProfile() && podeDelegarP(profile()); }
     // Perfil delegado válido: Registos, Público, ativo, com expiração futura, só nas comunidades de quem delega.
     function delegacaoValida(email, d) {
       return d.keys().hasOnly(['email', 'nome', 'papel', 'nivel', 'comunidades', 'ativo', 'delegadoPor', 'delegadoEm', 'expiraEm', 'expiraEmTs'])
@@ -73,11 +83,11 @@ service cloud.firestore {
         && (regComunidades().hasAny(['*']) || regComunidades().hasAll(d.comunidades));
     }
  
-    // Quem pode alterar dados importados: só master e CAF (a importação normal é automática, pelo servidor).
-    // O tesoureiro só consulta a sua comunidade.
-    function canWriteCommunity(c) {
-      return (hasRole(['master', 'caf']) || podeMod('dados', 'editar')) && inScope(c);
+    // Quem pode alterar dados importados: master, CAF/Admin e quem tem Dados Externos Editar, nas suas comunidades.
+    function canWriteCommunityP(p, c) {
+      return ativoP(p) && (papelP(p) == 'caf' || modNivelP(p, 'dados') >= 2) && inScopeP(p, c);
     }
+    function canWriteCommunity(c) { return isMaster() || (hasProfile() && canWriteCommunityP(profile(), c)); }
     // Meses fechados só podem ser alterados pelo master.
     function periodOpen(p) {
       return isMaster()
