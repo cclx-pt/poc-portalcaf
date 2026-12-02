@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 const sync = <T,>(v: T) => Object.assign(Promise.resolve(v), { __sync: v });
-vi.mock('../../src/auth/AuthProvider', () => ({ useAuth: () => ({ acesso: { email: 'tesouraria@cclx.pt', papel: 'master', nivel: 'confidencial', comunidades: ['*'] }, pode: () => true, temNivel: () => true, sair: () => {} }) }));
+vi.mock('../../src/auth/AuthProvider', () => ({ useAuth: () => ({ acesso: { email: 'tesouraria@cclx.pt', papel: 'master', nivel: 'confidencial', comunidades: ['*'] }, pode: () => true, mod: () => true, temNivel: () => true, sair: () => {} }) }));
 vi.mock('../../src/lib/db', () => ({ listarComunidades: () => sync([{ id: 'almada', nome: 'Almada', ordem: 1 }]) }));
 vi.mock('../../src/lib/pedidos', () => ({ lerConfigPedidos: () => sync({ ativo: true }) }));
 vi.mock('../../src/components/ui', async (orig) => ({

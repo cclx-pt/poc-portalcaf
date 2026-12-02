@@ -10,7 +10,9 @@ import type { LinhaOrcamento, Orcamento as Orc } from '../lib/types';
 const GRUPO_LABEL = { entradas: 'Entradas', custosFixos: 'Custos fixos', despesas: 'Despesas e reembolsos' } as const;
 
 export default function Orcamento() {
-  const { acesso, pode } = useAuth();
+  const { acesso, pode, mod } = useAuth();
+  // Tesouraria Editar prepara o orçamento; Aprovar aprova-o.
+  const editar = mod('tesouraria', 'editar');
   const { ano, comunidade } = useFiltros();
   const coms = useCarregar(listarComunidades, []);
   const orc = useCarregar(() => lerOrcamento(ano), [ano]);
@@ -93,11 +95,11 @@ export default function Orcamento() {
             {' '}Previsto até hoje = anual × {decorridos}/12 meses.
           </p>
         </div>
-        {pode('aprovar') && (
+        {editar && (
           <div className="acoes">
             <button className="sec" disabled={ocupado} onClick={gerar}>Gerar a partir do histórico</button>
             <button className="sec" disabled={ocupado || !alterado} onClick={() => guardar(false)}>Guardar rascunho</button>
-            <button disabled={ocupado || !linhas.length} onClick={() => guardar(true)}>Aprovar (CAF)</button>
+            {pode('aprovar') && <button disabled={ocupado || !linhas.length} onClick={() => guardar(true)}>Aprovar (CAF)</button>}
           </div>
         )}
       </div>
@@ -118,7 +120,7 @@ export default function Orcamento() {
             return (
               <tr key={i}>
                 <td>{nomes.get(l.comunidadeId) ?? l.comunidadeId}</td><td>{GRUPO_LABEL[l.grupo]}</td><td>{l.categoria}</td>
-                <td className="num">{pode('aprovar')
+                <td className="num">{editar
                   ? <input type="number" inputMode="decimal" step="0.01" value={l.anual} style={{ width: 120 }} onChange={(e) => setLinhas(linhas.map((x, k) => (k === i ? { ...x, anual: Number(e.target.value) } : x)))} />
                   : eur(l.anual)}</td>
                 <td className="num">{eur(p)}</td><td className="num">{eur(rl)}</td>

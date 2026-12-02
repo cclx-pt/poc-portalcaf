@@ -2,8 +2,9 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { auth } from '../firebase';
 import { lerPerfil, type Acesso } from '../lib/db';
-import { MASTER_EMAILS, nivelNum, type Nivel, type Papel } from '../lib/types';
-import { expirado, podeRegistar } from '../lib/acessoRegistos';
+import { MASTER_EMAILS, nivelNum, type Nivel } from '../lib/types';
+import { podeAcao, podeNoModulo, type Acao, type Modulo, type NivelModulo } from '../lib/modulos';
+import { expirado } from '../lib/acessoRegistos';
 import { hoje } from '../lib/format';
 
 interface Estado {
@@ -13,24 +14,12 @@ interface Estado {
   motivo?: 'sem-perfil' | 'inativo' | 'nao-verificado' | 'expirado';
   sair: () => Promise<void>;
   pode: (acao: Acao) => boolean;
+  /** Nível no módulo (Ver por omissão). */
+  mod: (m: Modulo, n?: NivelModulo) => boolean;
   temNivel: (n: Nivel) => boolean;
 }
 
-export type Acao = 'importar' | 'bancos' | 'aprovar' | 'configurar' | 'utilizadores' | 'publicar' | 'auditoria' | 'exportar' | 'custos' | 'registar' | 'recalcular';
-
-const PERMISSOES: Record<Acao, Papel[]> = {
-  importar: ['master', 'caf'],
-  registar: ['master', 'caf', 'registos'], // e quem tem o acesso adicional "Registos de presenças" (ver pode)
-  custos: ['master', 'caf'],
-  bancos: ['master', 'caf'],
-  aprovar: ['master', 'caf'],
-  publicar: ['master', 'caf'],
-  recalcular: ['master', 'caf'], // resumos, distribuições e pesos; fica sempre na auditoria
-  auditoria: ['master', 'caf'],
-  exportar: ['master', 'caf'],
-  configurar: ['master', 'caf'],
-  utilizadores: ['master'],
-};
+export type { Acao } from '../lib/modulos';
 
 const Ctx = createContext<Estado | null>(null);
 
@@ -76,7 +65,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const valor = useMemo<Estado>(() => ({
     carregando, user, acesso, motivo,
     sair: () => signOut(auth),
-    pode: (acao) => !!acesso && (PERMISSOES[acao].includes(acesso.papel) || (acao === 'registar' && podeRegistar(acesso))),
+    pode: (acao) => !!acesso && podeAcao(acesso, acao),
+    mod: (m, n = 'ver') => !!acesso && podeNoModulo(acesso, m, n),
     temNivel: (n) => !!acesso && nivelNum(acesso.nivel) >= nivelNum(n),
   }), [carregando, user, acesso, motivo]);
 

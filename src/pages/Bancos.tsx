@@ -24,6 +24,7 @@ const dataPt = (d: string) => d.split('-').reverse().join('/');
 
 export default function Bancos() {
   const { ano } = useFiltros();
+  const { pode } = useAuth();
   const contas = useCarregar(listarContas, []);
   const coms = useCarregar(listarComunidades, []);
   const banco = useCarregar(() => listarBanco(ano), [ano]);
@@ -64,8 +65,8 @@ export default function Bancos() {
           <p className="muted">Extratos da CGD e do Santander, sempre por mês, numa vista conjunta, e análise dos saldos. A classificação, a conciliação com o Jotform e a distribuição pelas comunidades fazem-se na <Link to="/reconciliacao">Reconciliação bancária</Link>.</p>
         </div>
         <div className="acoes">
-          <button onClick={() => setImportar(true)}>Importar extrato</button>
-          <button className="sec" onClick={() => setLimpar(true)} disabled={!(banco.dados ?? []).some((l) => l.registos.length)}>Limpar extrato…</button>
+          {pode('bancos') && <button onClick={() => setImportar(true)}>Importar extrato</button>}
+          {pode('aprovar') && <button className="sec" onClick={() => setLimpar(true)} disabled={!(banco.dados ?? []).some((l) => l.registos.length)}>Limpar extrato…</button>}
         </div>
       </div>
 

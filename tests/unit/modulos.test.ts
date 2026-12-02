@@ -45,3 +45,59 @@ describe('nível em cada módulo', () => {
     expect(modulosDe({ papel: 'leitura', comunidades: ['*'] })).toEqual({ painel: 'ver', analise: 'ver' });
   });
 });
+
+describe('PR 2: ações, menu e grelha a partir dos módulos', async () => {
+  const { podeAcao, papelCompat, soPresencas, rotuloPerfil, comModelo } = await import('../../src/lib/modulos');
+  const sup = { papel: 'tesoureiro' as const, comunidades: ['moita'], perfil: 'supervisor' as const, modulos: { tesouraria: 'editar' as const, dados: 'ver' as const } };
+  it('ações seguem o nível no módulo', () => {
+    expect(podeAcao(sup, 'custos')).toBe(true);
+    expect(podeAcao(sup, 'bancos')).toBe(true);
+    expect(podeAcao(sup, 'aprovar')).toBe(false);
+    expect(podeAcao(sup, 'publicar')).toBe(false);
+    expect(podeAcao(sup, 'exportar')).toBe(false);
+    expect(podeAcao(sup, 'importar')).toBe(false);
+    expect(podeAcao(sup, 'recalcular')).toBe(true);
+    expect(podeAcao(sup, 'configurar')).toBe(false);
+    expect(podeAcao(sup, 'utilizadores')).toBe(false);
+    expect(podeAcao(sup, 'registar')).toBe(false);
+    expect(podeAcao({ ...sup, modulos: { tesouraria: 'aprovar' } }, 'publicar')).toBe(true);
+    expect(podeAcao({ ...sup, modulos: { dados: 'editar' } }, 'importar')).toBe(true);
+    expect(podeAcao({ ...sup, modulos: { registos: 'editar' } }, 'registar')).toBe(true);
+  });
+  it('Admin e Master: tudo; Utilizadores e Auditoria pelo perfil; o CAF antigo mantém o que tinha', () => {
+    const admin = { papel: 'caf' as const, comunidades: ['*'], perfil: 'admin' as const, modulos: {} };
+    for (const a of ['configurar', 'utilizadores', 'auditoria', 'publicar', 'registar'] as const) expect(podeAcao(admin, a)).toBe(true);
+    expect(podeAcao({ papel: 'master', comunidades: ['*'] }, 'utilizadores')).toBe(true);
+    expect(podeAcao({ papel: 'caf', comunidades: ['*'] }, 'auditoria')).toBe(true);
+    expect(podeAcao({ papel: 'caf', comunidades: ['*'] }, 'utilizadores')).toBe(false);
+    expect(podeAcao(sup, 'auditoria')).toBe(false);
+  });
+  it('perfil antigo com o acesso adicional "+ Registos" continua a registar', () => {
+    expect(podeAcao({ papel: 'leitura', comunidades: ['moita'], registos: ['moita'] }, 'registar')).toBe(true);
+    expect(podeAcao({ papel: 'tesoureiro', comunidades: ['moita'] }, 'custos')).toBe(false);
+  });
+  it('papel guardado para as regras antigas: Admin = CAF; Supervisor = Tesoureiro; Basic só com Registos = Registos', () => {
+    expect(papelCompat('admin', {})).toBe('caf');
+    expect(papelCompat('supervisor', { registos: 'editar' })).toBe('tesoureiro');
+    expect(papelCompat('basic', { registos: 'editar' })).toBe('registos');
+    expect(papelCompat('basic', { registos: 'ver' })).toBe('leitura');
+    expect(papelCompat('basic', { registos: 'editar', analise: 'ver' })).toBe('leitura');
+  });
+  it('só a app Presenças quando o único módulo é Registos (Editar)', () => {
+    expect(soPresencas({ papel: 'registos', comunidades: ['porto'] })).toBe(true);
+    expect(soPresencas({ papel: 'registos', comunidades: ['porto'], perfil: 'basic', modulos: { registos: 'editar' } })).toBe(true);
+    expect(soPresencas({ papel: 'leitura', comunidades: ['porto'], perfil: 'basic', modulos: { registos: 'editar', painel: 'ver' } })).toBe(false);
+    expect(soPresencas({ papel: 'caf', comunidades: ['*'], perfil: 'admin', modulos: {} })).toBe(false);
+  });
+  it('rótulo do perfil: o novo quando existe, senão o antigo', () => {
+    expect(rotuloPerfil({ papel: 'tesoureiro', comunidades: [], perfil: 'supervisor' })).toBe('Supervisor');
+    expect(rotuloPerfil({ papel: 'tesoureiro', comunidades: [] })).toBe('Tesoureiro');
+    expect(rotuloPerfil({ papel: 'master', comunidades: [] })).toBe('Master');
+  });
+  it('mudar o perfil aplica o modelo e acerta o papel e as comunidades do Admin', () => {
+    const b = p({ papel: 'leitura', comunidades: ['moita'], perfil: 'basic', modulos: { analise: 'ver' } });
+    expect(comModelo(b, 'supervisor')).toMatchObject({ perfil: 'supervisor', papel: 'tesoureiro', modulos: MODELOS.supervisor, comunidades: ['moita'] });
+    expect(comModelo(b, 'admin')).toMatchObject({ perfil: 'admin', papel: 'caf', modulos: {}, comunidades: ['*'], nivel: 'confidencial' });
+    expect(comModelo(b, 'basic')).toMatchObject({ perfil: 'basic', papel: 'registos', modulos: { registos: 'editar' } });
+  });
+});

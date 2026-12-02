@@ -81,7 +81,12 @@ export default function Reconciliacao() {
           : estadoDe(m) === filtro));
   const contagem = (e: EstadoMov) => movs.filter((m) => estadoDe(m) === e).length;
 
+  // Tesouraria Ver: só consulta. Editar: classifica e guarda. Aprovar: valida movimentos (decisão do CAF, 02/12/2026).
+  const editar = pode('bancos');
+  const aprovar = pode('aprovar');
   function alterar(loteId: string, id: string, patch: Partial<MovBanco>) {
+    if (!editar) return;
+    if (patch.estado === 'validado' && !aprovar) { setMsg('Validar movimentos exige Tesouraria Aprovar. Pode guardar como proposta.'); return; }
     // Atualização funcional: várias alterações seguidas (ex.: aplicar os reembolsos confirmados) não se perdem.
     setAlterados((ant) => {
       const base = ant[loteId] ?? banco.dados!.find((l) => l.id === loteId)!;
@@ -146,7 +151,7 @@ export default function Reconciliacao() {
           <p className="muted">Trabalho mensal: classificar os movimentos dos extratos com o plano financeiro, conciliar com o Jotform (depósitos, reembolsos, Contribuir) e repartir pelas comunidades. Cada euro conta uma só vez; os movimentos conciliados e os financeiros não entram nos resultados.</p>
         </div>
         <div className="acoes">
-          <button disabled={!Object.keys(alterados).length} onClick={() => void guardar()}>Guardar classificação</button>
+          {editar && <button disabled={!Object.keys(alterados).length} onClick={() => void guardar()}>Guardar classificação</button>}
         </div>
       </div>
       {msg && <div className="nota">{msg}</div>}
@@ -243,9 +248,9 @@ export default function Reconciliacao() {
         <label className="campo">Descrição contém
           <input type="search" value={texto} placeholder="Ex.: EDP, MB WAY, R2026" onChange={(e) => setTexto(e.target.value)} />
         </label>
-        <button className="sec" style={{ alignSelf: 'flex-end' }} disabled={!movs.length || !(cats.dados ?? []).some((c) => c.codigo)} onClick={() => void propor()} title="Conciliação com o Jotform, vencimentos previstos, memória, regras e transferências para a Geral">Propor classificação</button>
+        {editar && <button className="sec" style={{ alignSelf: 'flex-end' }} disabled={!movs.length || !(cats.dados ?? []).some((c) => c.codigo)} onClick={() => void propor()} title="Conciliação com o Jotform, vencimentos previstos, memória, regras e transferências para a Geral">Propor classificação</button>}
         {pode('configurar') && <button className="sec" style={{ alignSelf: 'flex-end' }} disabled={Object.keys(alterados).length > 0} onClick={() => setTesouraria(true)} title={Object.keys(alterados).length ? 'Guarde primeiro as alterações' : 'Aplica a classificação feita pela tesouraria num Excel aos movimentos do ano'}>Importar classificação da tesouraria</button>}
-        <button className="sec" style={{ alignSelf: 'flex-end' }} disabled={!movs.some((m) => podeValidar(m, cats.dados ?? []))} onClick={aceitar} title="Valida as propostas completas (com categoria, comunidade e centro de custo)">{`Aceitar propostas (${movs.filter((m) => podeValidar(m, cats.dados ?? [])).length})`}</button>
+        {aprovar && <button className="sec" style={{ alignSelf: 'flex-end' }} disabled={!movs.some((m) => podeValidar(m, cats.dados ?? []))} onClick={aceitar} title="Valida as propostas completas (com categoria, comunidade e centro de custo)">{`Aceitar propostas (${movs.filter((m) => podeValidar(m, cats.dados ?? [])).length})`}</button>}
       </div>
       {!(cats.dados ?? []).some((c) => c.codigo) && <div className="aviso">O plano financeiro ainda não está carregado (Configuração → Carregar plano financeiro).</div>}
       <div className="tabela sec">
@@ -263,22 +268,22 @@ export default function Reconciliacao() {
                 <td><span className={'etiqueta' + (estadoDe(m) === 'validado' ? ' preta' : '')}>{ESTADO[estadoDe(m)]}</span>{m.conciliadoCom && <div className="small muted">Conciliado</div>}</td>
                 <td>
                   {itemizado(m) ? <button className="link small" onClick={() => setDetalhe(m)}>{`Itemizado (${m.partes!.length} linhas)`}</button> :
-                  <Escolha aria-label="Categoria" vazio="—" style={{ minWidth: 200 }} disabled={!!m.conciliadoCom} valor={m.categoria ?? ''}
+                  <Escolha aria-label="Categoria" vazio="—" style={{ minWidth: 200 }} disabled={!!m.conciliadoCom || !editar} valor={m.categoria ?? ''}
                     opcoes={opcoesCategorias((cats.dados ?? []).filter((c) => (c.ativo !== false || c.nome === m.categoria) && (c.tipo === 'financeiro' || (m.valor > 0 ? c.tipo === 'entrada' : c.tipo === 'saida'))))}
                     onChange={(v) => alterar(m.loteId, m.id, { categoria: v || undefined, estado: 'proposto', contabilizar: false })} />}
                 </td>
                 <td>
                   {m.partes?.length ? <span className="small">{`Repartido (${m.partes.length})`}</span> : (
-                    <select value={m.comunidadeId ?? ''} disabled={!!m.conciliadoCom} onChange={(e) => alterar(m.loteId, m.id, { comunidadeId: e.target.value || undefined, estado: 'proposto', contabilizar: false })}>
+                    <select value={m.comunidadeId ?? ''} disabled={!!m.conciliadoCom || !editar} onChange={(e) => alterar(m.loteId, m.id, { comunidadeId: e.target.value || undefined, estado: 'proposto', contabilizar: false })}>
                       <option value="">—</option>
                       {(coms.dados ?? []).filter((c) => c.ativo !== false || c.id === m.comunidadeId).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
                     </select>)}
                 </td>
                 <td>
                   <div className="acoes" style={{ margin: 0, flexWrap: 'nowrap' }}>
-                    {podeValidar(m, cats.dados ?? []) && <button className="sec" title="Valida esta proposta (categoria, comunidade e centro de custo preenchidos)" onClick={() => { const { loteId: _l, contaId: _c, ...limpo } = m; void _l; void _c; alterar(m.loteId, m.id, validar(limpo, cats.dados ?? [])); }}>Validar</button>}
+                    {aprovar && podeValidar(m, cats.dados ?? []) && <button className="sec" title="Valida esta proposta (categoria, comunidade e centro de custo preenchidos)" onClick={() => { const { loteId: _l, contaId: _c, ...limpo } = m; void _l; void _c; alterar(m.loteId, m.id, validar(limpo, cats.dados ?? [])); }}>Validar</button>}
                     {m.estado === 'proposto' && m.categoria && faltaCentroCusto(m, cats.dados ?? []) && <span className="small" title="Abra o movimento e escolha o centro de custo para o poder validar"> falta o centro de custo</span>}
-                    <button className="link" onClick={() => setDetalhe(m)}>{m.conciliadoCom ? 'Detalhe' : 'Detalhe ou dividir'}</button>
+                    <button className="link" onClick={() => setDetalhe(m)}>{m.conciliadoCom || !editar ? 'Detalhe' : 'Detalhe ou dividir'}</button>
                   </div>
                 </td>
               </tr>
@@ -365,7 +370,7 @@ export default function Reconciliacao() {
       {detalhe && <DetalheMovimento m={detalhe} categorias={cats.dados ?? []} dimensoes={dims.dados ?? []} comunidades={coms.dados ?? []} custosFixos={cfixos.dados ?? []}
         movsMes={movs} regras={regras.dados ?? []} jotform={jot.dados ?? null}
         usados={new Set((banco.dados ?? []).flatMap((l) => (alterados[l.id] ?? l).registos).filter((x) => x.id !== detalhe.id && x.conciliadoCom?.startsWith('despesas:')).flatMap((x) => x.conciliadoCom!.slice(9).split(',')))} email={acesso!.email} onRegra={() => void regras.recarregar()}
-        onFechar={() => setDetalhe(null)} onAplicar={(patch) => { alterar(detalhe.loteId, detalhe.id, patch); setDetalhe(null); }} />}
+        editar={editar} aprovar={aprovar} onFechar={() => setDetalhe(null)} onAplicar={(patch) => { alterar(detalhe.loteId, detalhe.id, patch); setDetalhe(null); }} />}
     </>
   );
 }
@@ -374,7 +379,8 @@ export default function Reconciliacao() {
 /** Movimento dividido em linhas com categorias diferentes. */
 const itemizado = (m: MovBanco) => !!m.partes?.length && new Set(m.partes.map((p) => p.categoria ?? m.categoria)).size > 1;
 
-function DetalheMovimento({ m, categorias, dimensoes, comunidades, custosFixos, movsMes, regras, jotform, usados, email, onRegra, onFechar, onAplicar }: {
+function DetalheMovimento({ m, categorias, dimensoes, comunidades, custosFixos, movsMes, regras, jotform, usados, email, editar = true, aprovar = true, onRegra, onFechar, onAplicar }: {
+  editar?: boolean; aprovar?: boolean;
   m: MovBanco; categorias: Categoria[]; dimensoes: Dimensao[]; comunidades: Comunidade[]; custosFixos: import('../lib/types').CustoFixo[];
   movsMes: MovBanco[]; regras: RegraBanco[]; email: string; onRegra: () => void;
   jotform: { despesas: import('../lib/types').Lote[]; depositos: import('../lib/types').Lote[]; contribuir: import('../lib/types').Lote[] } | null; usados: Set<string>;
@@ -498,7 +504,7 @@ function DetalheMovimento({ m, categorias, dimensoes, comunidades, custosFixos, 
         <p className="small muted">Os valores fixos têm o sinal do movimento (negativos nas saídas). As percentagens aplicam-se ao que sobra depois das linhas de valor fixo; o arredondamento ao cêntimo vai para a linha de maior percentagem.</p>
       </div>}
       {!m.conciliadoCom && <>
-        <label className="opcao" style={{ marginTop: 8 }}><input type="checkbox" checked={regraAberta} onChange={(e) => setRegraAberta(e.target.checked)} /> Guardar como regra para os próximos movimentos</label>
+        {editar && <label className="opcao" style={{ marginTop: 8 }}><input type="checkbox" checked={regraAberta} onChange={(e) => setRegraAberta(e.target.checked)} /> Guardar como regra para os próximos movimentos</label>}
         {regraAberta && <div className="card" style={{ marginTop: 6 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, alignItems: 'end' }}>
             <label className="campo">Texto no descritivo do banco<input value={padrao} onChange={(e) => setPadrao(e.target.value)} /></label>
@@ -515,13 +521,14 @@ function DetalheMovimento({ m, categorias, dimensoes, comunidades, custosFixos, 
           <p className="small muted">As regras ficam em Configuração → Regras dos extratos. As transferências recebidas (TFI, MB WAY, Trf.Imed), os depósitos, os reembolsos e os vencimentos previstos vêm antes das regras.</p>
         </div>}
       </>}
+      {!editar ? <p className="small muted" style={{ marginTop: 14 }}>Só consulta: classificar exige Tesouraria Editar.</p> :
       <div className="acoes" style={{ marginTop: 14 }}>
         {semCentro && <p className="small" style={{ flexBasis: '100%', margin: 0 }}>Para validar, escolha o centro de custo{repartir ? ' (do movimento ou de cada linha que conta nos resultados)' : ''}.</p>}
-        <button disabled={!ok || semCentro || (!repartir && (!v.categoria || (!v.comunidadeId && !v.conciliadoCom)))} onClick={() => onAplicar(validar({ ...m, ...final(), nota: v.estado === 'rever' ? undefined : v.nota } as MovBanco, categorias))}>Validar</button>
+        {aprovar && <button disabled={!ok || semCentro || (!repartir && (!v.categoria || (!v.comunidadeId && !v.conciliadoCom)))} onClick={() => onAplicar(validar({ ...m, ...final(), nota: v.estado === 'rever' ? undefined : v.nota } as MovBanco, categorias))}>Validar</button>}
         <button className="sec" disabled={!ok} onClick={() => onAplicar({ ...final(), estado: 'proposto', contabilizar: false })}>Guardar como proposta</button>
         <button className="sec" onClick={() => onAplicar({ estado: 'rever', contabilizar: false, nota: v.nota?.startsWith('REVER') ? v.nota : 'REVER - marcado à mão' })}>Para rever</button>
         <button className="sec" onClick={() => onAplicar({ estado: 'por-classificar', contabilizar: false, categoria: undefined, comunidadeId: undefined, partes: undefined, conciliadoCom: null, centroCusto: undefined, fornecedor: undefined, projeto: undefined, contaAnalitica: undefined, nota: undefined })}>Limpar</button>
-      </div>
+      </div>}
     </Modal>
   );
 }

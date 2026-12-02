@@ -9,7 +9,7 @@ import '@fontsource/inter/800.css';
 import './presencas.css';
 import { useAuth } from '../auth/AuthProvider';
 import { useComunidadesDoUtilizador, useFaltasPresencas, useLotesPresencas } from '../pages/RegistarPresencas';
-import { PAPEL_LABEL } from '../lib/types';
+import { rotuloPerfil, soPresencas } from '../lib/modulos';
 import { hoje } from '../lib/format';
 import { Painel, PzCtx, type ContextoPresencas } from './ui';
 import { Delegacoes } from './Delegacoes';
@@ -111,10 +111,10 @@ function Shell() {
           <div>
             {acesso?.nome && <p style={{ fontWeight: 700 }}>{acesso.nome}</p>}
             <p className="pz-muted">{acesso?.email}</p>
-            <p className="pz-muted pz-peq">{acesso && PAPEL_LABEL[acesso.papel]}</p>
+            <p className="pz-muted pz-peq">{acesso && rotuloPerfil(acesso)}</p>
           </div>
           {acesso && podeDelegar(acesso) && <button className="pz-btn claro bloco" onClick={() => { setPerfil(false); setDelegar(true); }}>Delegações</button>}
-          {acesso?.papel !== 'registos' && <a className="pz-btn claro bloco" href="#/">Abrir o portal CAF</a>}
+          {acesso && !soPresencas(acesso) && <a className="pz-btn claro bloco" href="#/">Abrir o portal CAF</a>}
           <button className="pz-btn escuro bloco" onClick={() => void sair()}>Sair</button>
         </Painel>
       )}
