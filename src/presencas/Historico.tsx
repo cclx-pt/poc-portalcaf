@@ -101,7 +101,7 @@ export function Historico() {
                 <button aria-expanded={abre} aria-controls={`pz-dia-${d.data}`} onClick={() => setAberto(abre ? null : d.data)}>
                   <div>
                     <b>{Number(d.data.slice(8))} · {diaSemana(d.data)}</b>
-                    <div className="pz-muted pz-peq">{varios ? `${d.registos.length} registos` : `${d.registos[0].registo.evento}${pz.comunidades.length > 1 ? ` · ${nomes.get(d.registos[0].lote.comunidadeId)}` : ''}`}</div>
+                    <div className="pz-muted pz-peq">{varios ? `${d.registos.length} registos` : `${d.registos[0].registo.evento}${pz.comunidades.length > 1 ? ` (${nomes.get(d.registos[0].lote.comunidadeId)})` : ''}`}</div>
                   </div>
                   {d.registos.some((x) => duplicados.has(x.registo.id)) && <span className="pz-etiqueta">Duplicado</span>}
                   <span className="pz-dia-total" aria-label={`${d.total} pessoas`}>{num(d.total)}</span>
@@ -114,8 +114,8 @@ export function Historico() {
                       const obs = String(r.extra?.observacoes ?? '').trim();
                       return (
                         <div key={r.id} className="pz-registo">
-                          {varios && <h3>{r.evento}{r.descricao ? ` · ${r.descricao}` : ''} · {num(total)}</h3>}
-                          {!varios && r.descricao && <h3>{r.evento} · {r.descricao}</h3>}
+                          {varios && <h3>{r.evento} ({nomes.get(l.comunidadeId) ?? l.comunidadeId}){r.descricao ? ` · ${r.descricao}` : ''} · {num(total)}</h3>}
+                          {!varios && r.descricao && <h3>{r.evento} ({nomes.get(l.comunidadeId) ?? l.comunidadeId}) · {r.descricao}</h3>}
                           <dl className="pz-linhas">
                             <dt>Jovens e adultos</dt><dd>{num(r.valor)}</dd>
                             {detalhes.map((x) => <div key={x.rotulo} style={{ display: 'contents' }}><dt>{x.rotulo}</dt><dd>{x.valor == null ? '—' : num(x.valor)}</dd></div>)}
