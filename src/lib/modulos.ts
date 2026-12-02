@@ -58,3 +58,57 @@ export function migrarPerfil(p: Perfil): Perfil {
   void _r;
   return { ...resto, perfil, modulos: perfil === 'admin' ? {} : modulosDe(p), comunidades };
 }
+
+/** Ações do portal (botões e áreas) e o módulo e nível de que dependem. */
+export type Acao = 'importar' | 'bancos' | 'aprovar' | 'configurar' | 'utilizadores' | 'publicar' | 'auditoria' | 'exportar' | 'custos' | 'registar' | 'recalcular';
+const ACOES: Record<Exclude<Acao, 'utilizadores' | 'auditoria' | 'recalcular'>, [Modulo, NivelModulo]> = {
+  importar: ['dados', 'editar'],
+  registar: ['registos', 'editar'],
+  custos: ['tesouraria', 'editar'],
+  bancos: ['tesouraria', 'editar'],
+  aprovar: ['tesouraria', 'aprovar'],
+  publicar: ['tesouraria', 'aprovar'],
+  exportar: ['tesouraria', 'aprovar'],
+  configurar: ['configuracao', 'editar'],
+};
+
+/** Pode fazer a ação? Utilizadores: Master e Admin; Auditoria: Master, Admin e o CAF antigo; recalcular resumos: Dados Externos ou Tesouraria Editar. */
+export function podeAcao(a: Base, acao: Acao): boolean {
+  if (acao === 'utilizadores') return a.papel === 'master' || a.perfil === 'admin';
+  if (acao === 'auditoria') return a.papel === 'master' || a.perfil === 'admin' || (!a.perfil && a.papel === 'caf');
+  if (acao === 'recalcular') return podeNoModulo(a, 'dados', 'editar') || podeNoModulo(a, 'tesouraria', 'editar');
+  const [m, n] = ACOES[acao];
+  // Perfil antigo com o acesso adicional "+ Registos" (#124): modulosDe já lhe dá Registos Editar.
+  return podeNoModulo(a, m, n);
+}
+
+/** Papel antigo guardado com o perfil novo, para as regras da transição (sai no PR 3). */
+export function papelCompat(perfil: PerfilAcesso, modulos: MapaModulos): Papel {
+  if (perfil === 'admin') return 'caf';
+  if (perfil === 'supervisor') return 'tesoureiro';
+  const outros = MODULOS.filter((m) => m !== 'registos' && modulos[m]);
+  return !outros.length && (modulos.registos === 'editar' || modulos.registos === 'aprovar') ? 'registos' : 'leitura';
+}
+
+/** Só tem a app Presenças: o único módulo é Registos (Editar ou mais). */
+export function soPresencas(a: Base): boolean {
+  if (a.papel === 'master' || a.perfil === 'admin' || (!a.perfil && a.papel === 'caf')) return false;
+  const mapa = a.perfil ? a.modulos ?? {} : modulosDe(a);
+  return MODULOS.every((m) => m === 'registos' || !mapa[m]) && podeNoModulo(a, 'registos', 'editar');
+}
+
+/** Nome do perfil para mostrar: o novo quando existe, senão o antigo. */
+export function rotuloPerfil(a: Base): string {
+  if (a.papel === 'master') return NOME_PERFIL.master;
+  if (a.perfil) return NOME_PERFIL[a.perfil];
+  return { caf: 'CAF', tesoureiro: 'Tesoureiro', leitura: 'Leitura', registos: 'Registos', master: 'Master' }[a.papel];
+}
+
+/** Muda o perfil e aplica o modelo à grelha. Admin: todas as comunidades e nível Confidencial. */
+export function comModelo(p: Perfil, perfil: PerfilAcesso): Perfil {
+  const modulos: MapaModulos = perfil === 'admin' ? {} : { ...MODELOS[perfil] };
+  return {
+    ...p, perfil, modulos, papel: papelCompat(perfil, modulos),
+    ...(perfil === 'admin' ? { comunidades: ['*'], nivel: 'confidencial' as const } : {}),
+  };
+}

@@ -5,44 +5,48 @@ import { useAuth } from '../auth/AuthProvider';
 import { useCarregar, useFiltros, Rodape } from './ui';
 import { BotaoReportar } from './Reportar';
 import { listarComunidades } from '../lib/db';
-import { NIVEL_LABEL, PAPEL_LABEL } from '../lib/types';
+import { NIVEL_LABEL } from '../lib/types';
+import { rotuloPerfil, type Modulo } from '../lib/modulos';
 
 const BASE = import.meta.env.BASE_URL;
 
-type Perm = { pode: (a: Parameters<ReturnType<typeof useAuth>['pode']>[0]) => boolean; temNivel: (n: 'privado' | 'confidencial') => boolean };
+type Auth = ReturnType<typeof useAuth>;
+type Perm = Pick<Auth, 'pode' | 'mod'> & { temNivel: (n: 'privado' | 'confidencial') => boolean };
 interface Item { to: string; nome: string; Icone: LucideIcon; ver: (p: Perm) => boolean; end?: boolean; etiqueta?: string; secao?: string }
 const privado = (p: Perm) => p.temNivel('privado');
+/** Item de um módulo (Ver), com dados de nível Privado. */
+const noModulo = (m: Modulo) => (p: Perm) => privado(p) && p.mod(m);
 /** Menu lateral, por grupos. Cada grupo abre e fecha; o da página atual fica sempre aberto. */
 const GRUPOS: { id: string; titulo?: string; itens: Item[] }[] = [
-  { id: 'inicio', itens: [{ to: '/', nome: 'Painel', Icone: LayoutDashboard, ver: () => true, end: true }] },
+  { id: 'inicio', itens: [{ to: '/', nome: 'Painel', Icone: LayoutDashboard, ver: (p) => p.mod('painel'), end: true }] },
   { id: 'dados', titulo: 'Dados Externos', itens: [
-    { to: '/entradas-conjunto', nome: 'Entradas: contribuições e depósitos', Icone: Wallet, ver: privado },
-    { to: '/entradas', nome: 'Contribuir', Icone: HandCoins, ver: privado },
-    { to: '/depositos', nome: 'Depósitos de coletas', Icone: Banknote, ver: privado },
-    { to: '/reembolsos', nome: 'Reembolsos e despesas', Icone: Receipt, ver: privado },
+    { to: '/entradas-conjunto', nome: 'Entradas: contribuições e depósitos', Icone: Wallet, ver: noModulo('dados') },
+    { to: '/entradas', nome: 'Contribuir', Icone: HandCoins, ver: noModulo('dados') },
+    { to: '/depositos', nome: 'Depósitos de coletas', Icone: Banknote, ver: noModulo('dados') },
+    { to: '/reembolsos', nome: 'Reembolsos e despesas', Icone: Receipt, ver: noModulo('dados') },
   ] },
   { id: 'tesouraria', titulo: 'Tesouraria', itens: [
-    { to: '/bancos', nome: 'Bancos (extratos e saldos)', Icone: Landmark, ver: (p) => p.pode('bancos') },
-    { to: '/reconciliacao', nome: 'Reconciliação bancária', Icone: ListChecks, ver: (p) => p.pode('bancos') },
-    { to: '/custos-fixos', nome: 'Custos Fixos', Icone: Building2, ver: privado },
-    { to: '/orcamento', nome: 'Orçamento', Icone: PiggyBank, ver: privado },
+    { to: '/bancos', nome: 'Bancos (extratos e saldos)', Icone: Landmark, ver: noModulo('tesouraria') },
+    { to: '/reconciliacao', nome: 'Reconciliação bancária', Icone: ListChecks, ver: noModulo('tesouraria') },
+    { to: '/custos-fixos', nome: 'Custos Fixos', Icone: Building2, ver: noModulo('tesouraria') },
+    { to: '/orcamento', nome: 'Orçamento', Icone: PiggyBank, ver: noModulo('tesouraria') },
     { to: '/fecho', nome: 'Fecho mensal e publicação', Icone: LockKeyhole, ver: (p) => p.pode('publicar') },
     { to: '/exportacao', nome: 'Exportação contabilista', Icone: FileSpreadsheet, ver: (p) => p.pode('exportar') },
   ] },
   { id: 'analise', titulo: 'Análise', itens: [
-    { to: '/analise/resultados', nome: 'Demonstração de resultados', Icone: Scale, ver: privado },
-    { to: '/analise/comparacao', nome: 'Comparação entre comunidades', Icone: ChartColumn, ver: privado },
-    { to: '/analise/relatorio', nome: 'Relatório custos x entradas', Icone: FileText, ver: privado },
+    { to: '/analise/resultados', nome: 'Demonstração de resultados', Icone: Scale, ver: noModulo('analise') },
+    { to: '/analise/comparacao', nome: 'Comparação entre comunidades', Icone: ChartColumn, ver: noModulo('analise') },
+    { to: '/analise/relatorio', nome: 'Relatório custos x entradas', Icone: FileText, ver: noModulo('analise') },
   ] },
   { id: 'registos', titulo: 'Registos', itens: [
-    { to: '/registos/presencas', nome: 'Presenças por evento', Icone: CalendarCheck, ver: privado, end: true },
+    { to: '/registos/presencas', nome: 'Presenças por evento', Icone: CalendarCheck, ver: noModulo('registos'), end: true },
     { to: '/registos/presencas/novo', nome: 'Registar presenças', Icone: ClipboardList, ver: (p) => privado(p) && p.pode('registar') },
     { to: '/registos/presencas/em-falta', nome: 'Registos em falta', Icone: CalendarX, ver: (p) => privado(p) && p.pode('registar') },
-    { to: '/registos/batismos', nome: 'Batismos', Icone: Droplets, ver: privado, etiqueta: 'em desenvolvimento' },
-    { to: '/registos/conversoes', nome: 'Conversões', Icone: HeartHandshake, ver: privado, etiqueta: 'em desenvolvimento' },
+    { to: '/registos/batismos', nome: 'Batismos', Icone: Droplets, ver: noModulo('registos'), etiqueta: 'em desenvolvimento' },
+    { to: '/registos/conversoes', nome: 'Conversões', Icone: HeartHandshake, ver: noModulo('registos'), etiqueta: 'em desenvolvimento' },
   ] },
   { id: 'ferramentas', titulo: 'Ferramentas', itens: [
-    { to: '/ferramentas/calculadora', nome: 'Calculadora de distribuição', Icone: Calculator, ver: privado },
+    { to: '/ferramentas/calculadora', nome: 'Calculadora de distribuição', Icone: Calculator, ver: noModulo('ferramentas') },
   ] },
   { id: 'admin', titulo: 'Administração', itens: [
     { to: '/configuracao', nome: 'Configuração', Icone: Settings, ver: (p) => p.pode('configurar') },
@@ -54,6 +58,12 @@ const GRUPOS: { id: string; titulo?: string; itens: Item[] }[] = [
   ] },
 ];
 
+/** Primeira página do menu que a pessoa pode abrir (início para quem não tem o Painel). */
+export function primeiraRota(perm: Perm): string | null {
+  for (const g of GRUPOS) for (const it of g.itens) if (it.ver(perm)) return it.to;
+  return null;
+}
+
 const CHAVE_MENU = 'caf-portal:menu';
 function lerPreferencias(): { recolhido: boolean; abertos: string[] } {
   try { const v = JSON.parse(localStorage.getItem(CHAVE_MENU) ?? '{}'); return { recolhido: !!v.recolhido, abertos: Array.isArray(v.abertos) ? v.abertos : [] }; }
@@ -64,7 +74,7 @@ function gravarPreferencias(p: { recolhido: boolean; abertos: string[] }) {
 }
 
 export default function Layout() {
-  const { acesso, sair, pode, temNivel } = useAuth();
+  const { acesso, sair, pode, mod, temNivel } = useAuth();
   const { ano, setAno, comunidade, setComunidade } = useFiltros();
   const { dados: comunidades } = useCarregar(listarComunidades, []);
   const anoAtual = new Date().getFullYear();
@@ -79,7 +89,7 @@ export default function Layout() {
   const mudar = (p: typeof pref) => { setPref(p); gravarPreferencias(p); };
   const setRecolhido = (v: boolean) => mudar({ ...pref, recolhido: v });
   const alternarGrupo = (id: string) => mudar({ ...pref, abertos: gruposAbertos.includes(id) ? gruposAbertos.filter((x) => x !== id) : [...gruposAbertos, id] });
-  const perm: Perm = { pode, temNivel };
+  const perm: Perm = { pode, mod, temNivel };
   const eAtivo = (to: string) => (to === '/' ? local.pathname === '/' : local.pathname === to || local.pathname.startsWith(`${to}/`));
   // A comunidade Geral (especial) é só financeira: não aparece no filtro das páginas de Registos (presenças, batismos…).
   const emRegistos = local.pathname.startsWith('/registos');
@@ -167,7 +177,7 @@ export default function Layout() {
           </div>
           <div className="utilizador">
             <div>{acesso?.email}</div>
-            <div className="muted">{acesso && `${PAPEL_LABEL[acesso.papel]} · nível ${NIVEL_LABEL[acesso.nivel]}`}</div>
+            <div className="muted">{acesso && `${rotuloPerfil(acesso)} · nível ${NIVEL_LABEL[acesso.nivel]}`}</div>
             <button className="link" onClick={() => void sair()}>Terminar sessão</button>
           </div>
         </div>

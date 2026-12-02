@@ -2,7 +2,8 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth, type Acao } from './auth/AuthProvider';
 import { FiltrosProvider } from './components/ui';
 import { SaidaSemGravarProvider } from './components/SaidaSemGravar';
-import Layout from './components/Layout';
+import Layout, { primeiraRota } from './components/Layout';
+import { soPresencas, type Modulo } from './lib/modulos';
 import Login from './pages/Login';
 import Publico from './pages/Publico';
 import Painel from './pages/Painel';
@@ -37,15 +38,23 @@ function Protegido() {
   const { carregando, acesso } = useAuth();
   if (carregando) return <div className="login"><p className="muted">A carregar…</p></div>;
   if (!acesso) return <Login />;
-  // O perfil Registos só tem a app Presenças (#/presencas).
-  if (acesso.papel === 'registos') return <Navigate to="/presencas" replace />;
+  // Quem só tem o módulo Registos usa só a app Presenças (#/presencas).
+  if (soPresencas(acesso)) return <Navigate to="/presencas" replace />;
   return <FiltrosProvider><Layout /></FiltrosProvider>;
 }
 
-function Se({ acao, nivel, children }: { acao?: Acao; nivel?: 'privado' | 'confidencial'; children: ReactElement }) {
-  const { pode, temNivel } = useAuth();
-  if ((acao && !pode(acao)) || (nivel && !temNivel(nivel))) return <div className="aviso">Sem permissão para esta área.</div>;
+function Se({ acao, m, nivel, children }: { acao?: Acao; m?: Modulo; nivel?: 'privado' | 'confidencial'; children: ReactElement }) {
+  const { pode, mod, temNivel } = useAuth();
+  if ((acao && !pode(acao)) || (m && !mod(m)) || (nivel && !temNivel(nivel))) return <div className="aviso">Sem permissão para esta área.</div>;
   return children;
+}
+
+/** Início: o Painel, ou a primeira página do menu para quem não tem o módulo Painel. */
+function Inicio() {
+  const { pode, mod, temNivel } = useAuth();
+  if (mod('painel')) return <Painel />;
+  const rota = primeiraRota({ pode, mod, temNivel });
+  return rota && rota !== '/' ? <Navigate to={rota} replace /> : <div className="aviso">Ainda não tem acesso a nenhum módulo do portal. Fale com o CAF.</div>;
 }
 
 export default function App() {
@@ -59,27 +68,27 @@ export default function App() {
           <Route path="/registar/*" element={<Navigate to="/presencas" replace />} />
           <Route path="/presencas/*" element={<Suspense fallback={<div className="login"><p className="muted">A carregar…</p></div>}><PresencasApp /></Suspense>} />
           <Route element={<Protegido />}>
-            <Route index element={<Painel />} />
-            <Route path="entradas" element={<Se nivel="privado"><Fonte key="c" origem="contribuir" /></Se>} />
-            <Route path="depositos" element={<Se nivel="privado"><Fonte key="d" origem="depositos" /></Se>} />
-            <Route path="reembolsos" element={<Se nivel="privado"><Fonte key="r" origem="despesas" /></Se>} />
-            <Route path="registos/presencas" element={<Se nivel="privado"><Assistencia /></Se>} />
+            <Route index element={<Inicio />} />
+            <Route path="entradas" element={<Se m="dados" nivel="privado"><Fonte key="c" origem="contribuir" /></Se>} />
+            <Route path="depositos" element={<Se m="dados" nivel="privado"><Fonte key="d" origem="depositos" /></Se>} />
+            <Route path="reembolsos" element={<Se m="dados" nivel="privado"><Fonte key="r" origem="despesas" /></Se>} />
+            <Route path="registos/presencas" element={<Se m="registos" nivel="privado"><Assistencia /></Se>} />
             <Route path="registos/presencas/novo" element={<Se acao="registar"><RegistarPresencas /></Se>} />
             <Route path="registos/presencas/em-falta" element={<Se acao="registar"><RegistosEmFalta /></Se>} />
-            <Route path="registos/batismos" element={<Se nivel="privado"><RegistoEvento key="b" registo="batismos" /></Se>} />
-            <Route path="registos/conversoes" element={<Se nivel="privado"><RegistoEvento key="c2" registo="conversoes" /></Se>} />
-            <Route path="entradas-conjunto" element={<Se nivel="privado"><EntradasConjunto /></Se>} />
+            <Route path="registos/batismos" element={<Se m="registos" nivel="privado"><RegistoEvento key="b" registo="batismos" /></Se>} />
+            <Route path="registos/conversoes" element={<Se m="registos" nivel="privado"><RegistoEvento key="c2" registo="conversoes" /></Se>} />
+            <Route path="entradas-conjunto" element={<Se m="dados" nivel="privado"><EntradasConjunto /></Se>} />
             <Route path="assistencia" element={<Navigate to="/registos/presencas" replace />} />
-            <Route path="analise/resultados" element={<Se nivel="privado"><DemonstracaoResultados /></Se>} />
-            <Route path="analise/comparacao" element={<Se nivel="privado"><Comparacao /></Se>} />
-            <Route path="analise/relatorio" element={<Se nivel="privado"><Relatorio /></Se>} />
-            <Route path="bancos" element={<Se acao="bancos"><Bancos /></Se>} />
-            <Route path="reconciliacao" element={<Se acao="bancos"><Reconciliacao /></Se>} />
-            <Route path="custos-fixos" element={<Se nivel="privado"><CustosFixos /></Se>} />
-            <Route path="orcamento" element={<Se nivel="privado"><Orcamento /></Se>} />
+            <Route path="analise/resultados" element={<Se m="analise" nivel="privado"><DemonstracaoResultados /></Se>} />
+            <Route path="analise/comparacao" element={<Se m="analise" nivel="privado"><Comparacao /></Se>} />
+            <Route path="analise/relatorio" element={<Se m="analise" nivel="privado"><Relatorio /></Se>} />
+            <Route path="bancos" element={<Se m="tesouraria" nivel="privado"><Bancos /></Se>} />
+            <Route path="reconciliacao" element={<Se m="tesouraria" nivel="privado"><Reconciliacao /></Se>} />
+            <Route path="custos-fixos" element={<Se m="tesouraria" nivel="privado"><CustosFixos /></Se>} />
+            <Route path="orcamento" element={<Se m="tesouraria" nivel="privado"><Orcamento /></Se>} />
             <Route path="fecho" element={<Se acao="publicar"><Fecho /></Se>} />
             <Route path="exportacao" element={<Se acao="exportar"><Exportacao /></Se>} />
-            <Route path="ferramentas/calculadora" element={<Se nivel="privado"><Calculadora /></Se>} />
+            <Route path="ferramentas/calculadora" element={<Se m="ferramentas" nivel="privado"><Calculadora /></Se>} />
             <Route path="configuracao" element={<Se acao="configurar"><Configuracao /></Se>} />
             <Route path="utilizadores" element={<Se acao="utilizadores"><Utilizadores /></Se>} />
             <Route path="auditoria" element={<Se acao="auditoria"><Auditoria /></Se>} />

@@ -29,7 +29,7 @@ interface Gravacao { rubrica: string; categoria: string; centroCusto: string; pr
  * distribuição manual. Não grava nada.
  */
 export default function Calculadora() {
-  const { acesso, pode } = useAuth();
+  const { acesso, pode, mod } = useAuth();
   const { ano } = useFiltros();
   const coms = useCarregar(listarComunidades, []);
   const gravados = useCarregar(() => listarPesos(ano), [ano]);
@@ -43,7 +43,8 @@ export default function Calculadora() {
   const [totalTxt, setTotalTxt] = useState('1000');
   const [manual, setManual] = useState<Record<string, Linha> | null>(null);
   const total = lerEuros(totalTxt);
-  const podeGravar = pode('custos');
+  // Gravar como custos fixos: Ferramentas Editar e Tesouraria Editar.
+  const podeGravar = pode('custos') && mod('ferramentas', 'editar');
   const cats = useCarregar(() => (podeGravar ? listarCategorias() : Promise.resolve([])), [podeGravar]);
   const dims = useCarregar(() => (podeGravar ? listarDimensoes() : Promise.resolve([])), [podeGravar]);
   const [grav, setGrav] = useState<Gravacao>(() => ({ rubrica: '', categoria: '', centroCusto: '', projeto: '', fornecedor: '', contaAnalitica: '', nivel: 'privado', ano, tipo: 'mes', mes: agora.getMonth() + 1 }));

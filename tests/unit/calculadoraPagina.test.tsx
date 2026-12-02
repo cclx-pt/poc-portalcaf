@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 const sync = <T,>(v: T) => Object.assign(Promise.resolve(v), { __sync: v });
-vi.mock('../../src/auth/AuthProvider', () => ({ useAuth: () => ({ acesso: { email: 'm@x.pt', papel: 'master', nivel: 'confidencial', comunidades: ['*'] }, pode: () => true, temNivel: () => true }) }));
+vi.mock('../../src/auth/AuthProvider', () => ({ useAuth: () => ({ acesso: { email: 'm@x.pt', papel: 'master', nivel: 'confidencial', comunidades: ['*'] }, pode: () => true, mod: () => true, temNivel: () => true }) }));
 vi.mock('../../src/firebase', () => ({ db: {} }));
 vi.mock('../../src/lib/db', () => ({
   listarComunidades: () => sync([{ id: 'almada', nome: 'Almada', ordem: 1 }, { id: 'porto', nome: 'Porto', ordem: 2 }, { id: 'bolsa-geral', nome: 'Geral', ordem: 9, especial: true }]),
