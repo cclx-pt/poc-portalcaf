@@ -34,7 +34,7 @@ Modelos (pré-preenchem a grelha; ajustam-se pessoa a pessoa):
 | Dados Externos | Entradas, Contribuir, Depósitos, Reembolsos | Corrigir e importar dados, recalcular resumos | Apagar dados importados |
 | Tesouraria | Bancos, Reconciliação, Custos fixos, Orçamento | Importar extratos, classificar, custos fixos, orçamento | **Validar movimentos, fechar o mês, publicar, exportar para o contabilista** |
 | Análise | Demonstração, Comparação, Relatório | (igual a Ver) | (igual a Ver) |
-| Registos | Presenças por evento | Registar e corrigir presenças (app e portal) | Apagar registos de presenças |
+| Registos | Presenças por evento | Registar, corrigir e apagar presenças (app e portal) | (igual a Editar) |
 | Ferramentas | Calculadora | Gravar como custos fixos (também exige Tesouraria Editar) | (igual a Editar) |
 | Configuração | (só Admin e Master) | Configuração, Peso das comunidades, Pessoas, Bugs e melhorias | (igual a Editar) |
 
