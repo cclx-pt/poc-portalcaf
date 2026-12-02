@@ -6,7 +6,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, getDoc, setDoc, collection, query, where, getDocs, Timestamp } from 'firebase/firestore';
 
 let env: RulesTestEnvironment;
 
@@ -312,5 +312,77 @@ describe('índice de acessos do login', () => {
     await assertFails(setDoc(doc(as(CAF), 'acessos', 'x'), { ativo: true }));
     await assertSucceeds(setDoc(doc(as(MASTER), 'acessos', 'x'), { ativo: true }));
     await assertSucceeds(getDocs(collection(as(MASTER), 'acessos')));
+  });
+});
+
+describe('acessos adicionais e delegação (02/12/2026)', () => {
+  const TES_MOITA = 'tes.moita@exemplo.pt';
+  const DELEGA = 'delega.porto@exemplo.pt';
+  const DELEGADO = 'delegado@exemplo.pt';
+  const ass = (c: string, p = '2026-04') => ({ origem: 'assistencia', comunidadeId: c, periodo: p, registos: [] });
+  const futuro = () => Timestamp.fromMillis(Date.now() + 7 * 864e5);
+  const delegacao = (x: Record<string, unknown> = {}) => ({
+    email: DELEGADO, nome: 'Rui', papel: 'registos', nivel: 'publico', comunidades: ['porto'], ativo: true,
+    delegadoPor: DELEGA, delegadoEm: '2026-12-02T10:00:00Z', expiraEm: '2026-12-31', expiraEmTs: futuro(), ...x,
+  });
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'users', TES_MOITA), { papel: 'tesoureiro', nivel: 'privado', comunidades: ['moita'], registos: ['moita', 'barreiro'], podeDelegar: true, ativo: true });
+      await setDoc(doc(db, 'users', DELEGA), { papel: 'registos', nivel: 'publico', comunidades: ['porto', 'almada'], podeDelegar: true, ativo: true });
+      await setDoc(doc(db, 'lotes', 'assistencia_2026_03_barreiro'), ass('barreiro', '2026-03'));
+    });
+  });
+
+  it('tesoureiro com o acesso adicional regista presenças nas comunidades do acesso, e só presenças', async () => {
+    await assertSucceeds(setDoc(doc(as(TES_MOITA), 'lotes', 'assistencia_2026_04_barreiro'), ass('barreiro')));
+    await assertSucceeds(getDoc(doc(as(TES_MOITA), 'lotes', 'assistencia_2026_03_barreiro')));
+    await assertSucceeds(getDocs(query(collection(as(TES_MOITA), 'lotes'), where('origem', '==', 'assistencia'), where('comunidadeId', 'in', ['moita', 'barreiro']))));
+    await assertFails(setDoc(doc(as(TES_MOITA), 'lotes', 'assistencia_2026_04_porto'), ass('porto')));
+    await assertFails(setDoc(doc(as(TES_MOITA), 'lotes', 'contribuir_2026_04_barreiro'), { origem: 'contribuir', comunidadeId: 'barreiro', periodo: '2026-04', registos: [] }));
+    await assertFails(setDoc(doc(as(TES_CDR), 'lotes', 'assistencia_2026_04_caldas-da-rainha'), ass('caldas-da-rainha')));
+  });
+
+  it('quem pode delegar cria um delegado Registos/Público nas suas comunidades, com expiração', async () => {
+    await assertSucceeds(setDoc(doc(as(DELEGA), 'users', DELEGADO), delegacao()));
+    await assertSucceeds(setDoc(doc(as(DELEGA), 'acessos', 'hash-delegado'), { ativo: true, delegadoPor: DELEGA }));
+    await assertSucceeds(getDocs(query(collection(as(DELEGA), 'users'), where('delegadoPor', '==', DELEGA))));
+  });
+
+  it('a delegação não pode dar mais do que Registos/Público nas comunidades de quem delega', async () => {
+    const d = as(DELEGA);
+    await assertFails(setDoc(doc(d, 'users', DELEGADO), delegacao({ papel: 'tesoureiro' })));
+    await assertFails(setDoc(doc(d, 'users', DELEGADO), delegacao({ nivel: 'privado' })));
+    await assertFails(setDoc(doc(d, 'users', DELEGADO), delegacao({ comunidades: ['moita'] })));
+    await assertFails(setDoc(doc(d, 'users', DELEGADO), delegacao({ comunidades: ['*'] })));
+    await assertFails(setDoc(doc(d, 'users', DELEGADO), delegacao({ podeDelegar: true })));
+    await assertFails(setDoc(doc(d, 'users', DELEGADO), delegacao({ delegadoPor: 'outro@x.pt' })));
+    await assertFails(setDoc(doc(d, 'users', DELEGADO), delegacao({ expiraEmTs: Timestamp.fromMillis(Date.now() - 864e5) })));
+    await assertFails(setDoc(doc(d, 'users', DELEGADO), delegacao({ registos: ['porto'] })));
+    await assertFails(setDoc(doc(d, 'users', CAF), delegacao({ email: CAF })));
+  });
+
+  it('sem a marca podeDelegar, ou sendo delegado, não delega; só apaga as suas delegações', async () => {
+    await assertFails(setDoc(doc(as(REG_CDR), 'users', DELEGADO), delegacao({ delegadoPor: REG_CDR, comunidades: ['caldas-da-rainha'] })));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users', DELEGADO), { ...delegacao(), podeDelegar: true });
+    });
+    await assertFails(setDoc(doc(as(DELEGADO), 'users', 'outro@exemplo.pt'), delegacao({ email: 'outro@exemplo.pt', delegadoPor: DELEGADO })));
+    const { deleteDoc } = await import('firebase/firestore');
+    await assertFails(deleteDoc(doc(as(TES_MOITA), 'users', DELEGADO)));
+    await assertFails(deleteDoc(doc(as(DELEGA), 'users', REG_CDR)));
+    await assertSucceeds(deleteDoc(doc(as(DELEGA), 'users', DELEGADO)));
+  });
+
+  it('um acesso expirado deixa de valer', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users', DELEGADO), delegacao({ expiraEmTs: Timestamp.fromMillis(Date.now() - 1000) }));
+    });
+    await assertFails(setDoc(doc(as(DELEGADO), 'lotes', 'assistencia_2026_04_porto'), ass('porto')));
+    await assertFails(getDoc(doc(as(DELEGADO), 'config', 'assistencia')));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users', DELEGADO), delegacao());
+    });
+    await assertSucceeds(setDoc(doc(as(DELEGADO), 'lotes', 'assistencia_2026_04_porto'), ass('porto')));
   });
 });

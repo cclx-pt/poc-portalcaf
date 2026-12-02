@@ -3,7 +3,8 @@ rules_version = '2';
 // Portal CAF (CCLX): regras de segurança.
 // A privacidade é imposta aqui, não no ecrã.
 //
-// Perfis: master, caf, tesoureiro, leitura.
+// Perfis: master, caf, tesoureiro, leitura, registos. Qualquer perfil pode ter o acesso adicional "registos"
+// (lista de comunidades) e a marca "podeDelegar" (delegar a app Presenças; decisão do CAF, 02/12/2026).
 // Níveis: publico (0), privado (1), confidencial (2).
 // Os perfis vivem em /users/{email}. Os Master estão fixos nesta lista.
 
@@ -27,7 +28,9 @@ service cloud.firestore {
     function profilePath() { return /databases/$(database)/documents/users/$(myEmail()); }
     function hasProfile() { return signedIn() && exists(profilePath()); }
     function profile() { return get(profilePath()).data; }
-    function isActive() { return isMaster() || (hasProfile() && profile().ativo == true); }
+    // Acesso com data de expiração (delegações): deixa de valer depois do fim desse dia.
+    function naoExpirou() { return !('expiraEmTs' in profile()) || request.time < profile().expiraEmTs; }
+    function isActive() { return isMaster() || (hasProfile() && profile().ativo == true && naoExpirou()); }
     function papel() { return isMaster() ? 'master' : profile().papel; }
     function hasRole(roles) { return isActive() && papel() in roles; }
 
@@ -35,6 +38,28 @@ service cloud.firestore {
     function myNivel() { return isMaster() ? 2 : nivelNum(profile().nivel); }
     function allScope() { return isMaster() || profile().comunidades.hasAny(['*']); }
     function inScope(c) { return allScope() || profile().comunidades.hasAny([c]); }
+
+    // Registo de presenças: perfil Registos nas suas comunidades; os outros pelo acesso adicional (campo registos).
+    // Master e CAF registam pelas regras gerais (canWriteCommunity).
+    function regComunidades() { return papel() == 'registos' ? profile().comunidades : profile().get('registos', []); }
+    function podeRegistar() { return !isMaster() && isActive() && regComunidades().size() > 0; }
+    function regScope(c) { return podeRegistar() && (regComunidades().hasAny(['*']) || regComunidades().hasAny([c])); }
+    // Delegar a app Presenças: marca podeDelegar, regista presenças, não é CAF e não é um delegado.
+    function podeDelegar() {
+      return podeRegistar() && papel() != 'caf'
+        && profile().get('podeDelegar', false) == true && profile().get('delegadoPor', '') == '';
+    }
+    // Perfil delegado válido: Registos, Público, ativo, com expiração futura, só nas comunidades de quem delega.
+    function delegacaoValida(email, d) {
+      return d.keys().hasOnly(['email', 'nome', 'papel', 'nivel', 'comunidades', 'ativo', 'delegadoPor', 'delegadoEm', 'expiraEm', 'expiraEmTs'])
+        && d.email == email && email != myEmail()
+        && d.papel == 'registos' && d.nivel == 'publico' && d.ativo == true
+        && d.nome is string && d.nome.size() > 0
+        && d.delegadoPor == myEmail()
+        && d.expiraEm is string && d.expiraEmTs is timestamp && d.expiraEmTs > request.time
+        && d.comunidades is list && d.comunidades.size() > 0 && !d.comunidades.hasAny(['*'])
+        && (regComunidades().hasAny(['*']) || regComunidades().hasAll(d.comunidades));
+    }
 
     // Quem pode alterar dados importados: só master e CAF (a importação normal é automática, pelo servidor).
     // O tesoureiro só consulta a sua comunidade.
@@ -54,12 +79,20 @@ service cloud.firestore {
     match /acessos/{id} {
       allow get: if true;
       allow list, write: if isMaster();
+      // Delegações: a entrada do índice leva quem delegou (só ele a pode apagar).
+      allow create: if podeDelegar() && request.resource.data.keys().hasOnly(['ativo', 'delegadoPor'])
+        && request.resource.data.ativo == true && request.resource.data.delegadoPor == myEmail();
+      allow delete: if podeDelegar() && resource.data.get('delegadoPor', '') == myEmail();
     }
 
     // ---------- utilizadores ----------
     match /users/{email} {
       allow read: if isMaster() || hasRole(['caf']) || (signedIn() && myEmail() == email);
       allow write: if isMaster();
+      // Delegações: quem pode delegar cria (nunca por cima de um perfil existente), vê e apaga só as suas.
+      allow list: if podeDelegar() && resource.data.get('delegadoPor', '') == myEmail();
+      allow create: if podeDelegar() && delegacaoValida(email, request.resource.data);
+      allow delete: if podeDelegar() && resource.data.get('delegadoPor', '') == myEmail();
     }
 
     // ---------- entidades (configuração): só master e CAF alteram ----------
@@ -83,15 +116,14 @@ service cloud.firestore {
     // Privado: sem dados pessoais (pseudónimos).
     match /lotes/{id} {
       allow read: if isActive() && myNivel() >= 1 && inScope(resource.data.comunidadeId);
-      // Perfil Registos: só presenças (origem 'assistencia') das suas comunidades.
-      allow list: if hasRole(['registos']) && resource.data.origem == 'assistencia' && inScope(resource.data.comunidadeId);
-      allow get: if hasRole(['registos'])
-        && (resource == null || (resource.data.origem == 'assistencia' && inScope(resource.data.comunidadeId)));
+      // Registo de presenças (perfil Registos ou acesso adicional): só presenças (origem 'assistencia') das suas comunidades.
+      allow list: if resource.data.origem == 'assistencia' && regScope(resource.data.comunidadeId);
+      allow get: if podeRegistar()
+        && (resource == null || (resource.data.origem == 'assistencia' && regScope(resource.data.comunidadeId)));
       allow create, update: if canWriteCommunity(request.resource.data.comunidadeId)
         && periodOpen(request.resource.data.periodo);
-      allow create, update: if hasRole(['registos'])
-        && request.resource.data.origem == 'assistencia'
-        && inScope(request.resource.data.comunidadeId)
+      allow create, update: if request.resource.data.origem == 'assistencia'
+        && regScope(request.resource.data.comunidadeId)
         && periodOpen(request.resource.data.periodo)
         && (resource == null || (resource.data.origem == 'assistencia' && resource.data.comunidadeId == request.resource.data.comunidadeId));
       allow delete: if hasRole(['master', 'caf']) && periodOpen(resource.data.periodo);

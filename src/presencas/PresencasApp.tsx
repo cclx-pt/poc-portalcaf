@@ -12,6 +12,8 @@ import { useComunidadesDoUtilizador, useFaltasPresencas, useLotesPresencas } fro
 import { PAPEL_LABEL } from '../lib/types';
 import { hoje } from '../lib/format';
 import { Painel, PzCtx, type ContextoPresencas } from './ui';
+import { Delegacoes } from './Delegacoes';
+import { podeDelegar } from '../lib/acessoRegistos';
 import { LoginPresencas } from './LoginPresencas';
 import { Inicio } from './Inicio';
 import { Registar } from './Registar';
@@ -45,6 +47,7 @@ function Shell() {
   const lotes = useLotesPresencas(ano);
   const faltas = useFaltasPresencas({ ano, hoje: hoje(), comunidades: doContexto, lotes: lotes.dados ?? [] });
   const [perfil, setPerfil] = useState(false);
+  const [delegar, setDelegar] = useState(false);
   const [escolher, setEscolher] = useState(false);
 
   const ctx: ContextoPresencas = {
@@ -98,6 +101,11 @@ function Shell() {
           </div>
         </Painel>
       )}
+      {delegar && (
+        <Painel titulo="Delegações" aoFechar={() => setDelegar(false)}>
+          <Delegacoes comunidades={comunidades} />
+        </Painel>
+      )}
       {perfil && (
         <Painel titulo="Perfil" aoFechar={() => setPerfil(false)}>
           <div>
@@ -105,6 +113,7 @@ function Shell() {
             <p className="pz-muted">{acesso?.email}</p>
             <p className="pz-muted pz-peq">{acesso && PAPEL_LABEL[acesso.papel]}</p>
           </div>
+          {acesso && podeDelegar(acesso) && <button className="pz-btn claro bloco" onClick={() => { setPerfil(false); setDelegar(true); }}>Delegações</button>}
           {acesso?.papel !== 'registos' && <a className="pz-btn claro bloco" href="#/">Abrir o portal CAF</a>}
           <button className="pz-btn escuro bloco" onClick={() => void sair()}>Sair</button>
         </Painel>

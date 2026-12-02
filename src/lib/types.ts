@@ -17,6 +17,14 @@ export interface Perfil {
   nivel: Nivel;
   comunidades: string[]; // ['*'] = todas
   ativo: boolean;
+  /** Acesso adicional "Registos de presenças": comunidades onde regista (perfis que não são Registos). */
+  registos?: string[];
+  /** Pode delegar o acesso à app Presenças (marca dada pelo Master). */
+  podeDelegar?: boolean;
+  /** Delegação: quem delegou, quando e até quando (AAAA-MM-DD, inclusive). */
+  delegadoPor?: string;
+  delegadoEm?: string;
+  expiraEm?: string;
 }
 
 export interface Comunidade {

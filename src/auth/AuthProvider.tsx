@@ -3,12 +3,14 @@ import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { auth } from '../firebase';
 import { lerPerfil, type Acesso } from '../lib/db';
 import { MASTER_EMAILS, nivelNum, type Nivel, type Papel } from '../lib/types';
+import { expirado, podeRegistar } from '../lib/acessoRegistos';
+import { hoje } from '../lib/format';
 
 interface Estado {
   carregando: boolean;
   user: User | null;
   acesso: Acesso | null;
-  motivo?: 'sem-perfil' | 'inativo' | 'nao-verificado';
+  motivo?: 'sem-perfil' | 'inativo' | 'nao-verificado' | 'expirado';
   sair: () => Promise<void>;
   pode: (acao: Acao) => boolean;
   temNivel: (n: Nivel) => boolean;
@@ -18,7 +20,7 @@ export type Acao = 'importar' | 'bancos' | 'aprovar' | 'configurar' | 'utilizado
 
 const PERMISSOES: Record<Acao, Papel[]> = {
   importar: ['master', 'caf'],
-  registar: ['master', 'caf', 'registos'], // registo de presenças no portal (acessos a rever)
+  registar: ['master', 'caf', 'registos'], // e quem tem o acesso adicional "Registos de presenças" (ver pode)
   custos: ['master', 'caf'],
   bancos: ['master', 'caf'],
   aprovar: ['master', 'caf'],
@@ -56,7 +58,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const p = await lerPerfil(email);
           if (!p) setMotivo('sem-perfil');
           else if (!p.ativo) setMotivo('inativo');
-          else setAcesso({ email, papel: p.papel, nivel: p.nivel, comunidades: p.comunidades?.length ? p.comunidades : [], ...(p.nome?.trim() ? { nome: p.nome.trim() } : {}) });
+          else if (expirado(p, hoje())) setMotivo('expirado');
+          else setAcesso({
+            email, papel: p.papel, nivel: p.nivel, comunidades: p.comunidades?.length ? p.comunidades : [], ...(p.nome?.trim() ? { nome: p.nome.trim() } : {}),
+            ...(p.registos?.length ? { registos: p.registos } : {}), ...(p.podeDelegar ? { podeDelegar: true } : {}),
+            ...(p.delegadoPor ? { delegadoPor: p.delegadoPor } : {}), ...(p.expiraEm ? { expiraEm: p.expiraEm } : {}),
+          });
         } catch {
           setMotivo('sem-perfil');
         }
@@ -68,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const valor = useMemo<Estado>(() => ({
     carregando, user, acesso, motivo,
     sair: () => signOut(auth),
-    pode: (acao) => !!acesso && PERMISSOES[acao].includes(acesso.papel),
+    pode: (acao) => !!acesso && (PERMISSOES[acao].includes(acesso.papel) || (acao === 'registar' && podeRegistar(acesso))),
     temNivel: (n) => !!acesso && nivelNum(acesso.nivel) >= nivelNum(n),
   }), [carregando, user, acesso, motivo]);
 

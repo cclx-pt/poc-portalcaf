@@ -26,8 +26,10 @@ export function LoginPresencas() {
       <div className="pz-marca"><b>Presenças.</b><span className="pz-muted pz-peq">CCLX</span></div>
       {user && motivo ? (
         <div className="pz-login-caixa">
-          <h1>Sem acesso</h1>
-          <p className="pz-muted">A conta <b>{user.email}</b> não tem um perfil ativo. Peça ao Master (tesouraria@cclx.pt) para lhe dar acesso.</p>
+          <h1>{motivo === 'expirado' ? 'Acesso expirado' : 'Sem acesso'}</h1>
+          <p className="pz-muted">{motivo === 'expirado'
+            ? <>O acesso da conta <b>{user.email}</b> era temporário e já terminou. Peça a quem lho deu para o renovar.</>
+            : <>A conta <b>{user.email}</b> não tem um perfil ativo. Peça ao Master (tesouraria@cclx.pt) para lhe dar acesso.</>}</p>
           <button className="pz-btn escuro bloco" onClick={() => void sair()}>Terminar sessão</button>
         </div>
       ) : enviado ? (

@@ -76,8 +76,10 @@ export default function Login() {
       <div className="login">
         <div className="caixa">
           <img src={`${BASE}caf-logo.png`} alt="CAF, Conselho Administrativo e Financeiro, CCLX" />
-          <h2>Utilizador não está registado</h2>
-          <p>A conta <b>{user.email}</b> não tem um perfil ativo no portal. Peça ao Master (tesouraria@cclx.pt) para lhe dar acesso.</p>
+          <h2>{motivo === 'expirado' ? 'O seu acesso expirou' : 'Utilizador não está registado'}</h2>
+          <p>{motivo === 'expirado'
+            ? <>O acesso da conta <b>{user.email}</b> era temporário e já terminou. Peça a quem lho deu (ou ao Master, tesouraria@cclx.pt) para o renovar.</>
+            : <>A conta <b>{user.email}</b> não tem um perfil ativo no portal. Peça ao Master (tesouraria@cclx.pt) para lhe dar acesso.</>}</p>
           {msg && <div className="nota">{msg}</div>}
           <button onClick={() => void sair()}>Terminar sessão</button>
           <a href={`${BASE}#/publico`}>Ver a página pública</a>
