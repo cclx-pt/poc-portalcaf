@@ -7,18 +7,21 @@
  * As regras do Firestore impõem o mesmo (firestore.rules).
  */
 import type { Papel, Perfil } from './types';
+import type { MapaModulos, PerfilAcesso } from './modulos';
 
-type Base = { papel: Papel; comunidades: string[]; registos?: string[]; podeDelegar?: boolean; delegadoPor?: string };
+type Base = { papel: Papel; comunidades: string[]; registos?: string[]; podeDelegar?: boolean; delegadoPor?: string; perfil?: PerfilAcesso; modulos?: MapaModulos };
 
 /** Comunidades onde pode registar presenças: Master e CAF todas; perfil Registos as suas; os outros as do acesso adicional. */
 export function comunidadesDeRegisto(a: Base): string[] {
-  if (a.papel === 'master' || a.papel === 'caf') return ['*'];
+  if (a.papel === 'master' || a.papel === 'caf' || a.perfil === 'admin') return ['*'];
+  // Modelo novo: Registos em Editar (ou mais) regista nas comunidades da pessoa (uma só lista).
+  if (a.perfil) return a.modulos?.registos === 'editar' || a.modulos?.registos === 'aprovar' ? a.comunidades : [];
   if (a.papel === 'registos') return a.comunidades;
   return a.registos ?? [];
 }
 export const podeRegistar = (a: Base) => comunidadesDeRegisto(a).length > 0;
 /** Pode delegar: tem a marca, regista presenças, não é Master nem CAF (esses gerem os Utilizadores) e não é um delegado. */
-export const podeDelegar = (a: Base) => !!a.podeDelegar && !a.delegadoPor && a.papel !== 'master' && a.papel !== 'caf' && podeRegistar(a);
+export const podeDelegar = (a: Base) => !!a.podeDelegar && !a.delegadoPor && a.papel !== 'master' && a.papel !== 'caf' && a.perfil !== 'admin' && podeRegistar(a);
 /** Expirado a partir do dia seguinte à data de expiração (AAAA-MM-DD). */
 export const expirado = (p: { expiraEm?: string }, hoje: string) => !!p.expiraEm && p.expiraEm < hoje;
 

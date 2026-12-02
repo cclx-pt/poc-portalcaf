@@ -386,3 +386,61 @@ describe('acessos adicionais e delegação (02/12/2026)', () => {
     await assertSucceeds(setDoc(doc(as(DELEGADO), 'lotes', 'assistencia_2026_04_porto'), ass('porto')));
   });
 });
+
+describe('modelo novo: perfis e módulos (02/12/2026)', () => {
+  const ADMIN = 'admin@exemplo.pt';
+  const SUP = 'sup.moita@exemplo.pt';
+  const SUP_VER = 'sup.ver@exemplo.pt';
+  const BASIC = 'basic.porto@exemplo.pt';
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'users', ADMIN), { email: ADMIN, papel: 'caf', perfil: 'admin', modulos: {}, nivel: 'confidencial', comunidades: ['*'], ativo: true });
+      await setDoc(doc(db, 'users', SUP), { email: SUP, papel: 'tesoureiro', perfil: 'supervisor', nivel: 'privado', comunidades: ['moita'], ativo: true,
+        modulos: { tesouraria: 'aprovar', dados: 'editar', registos: 'editar', configuracao: 'aprovar' } });
+      await setDoc(doc(db, 'users', SUP_VER), { email: SUP_VER, papel: 'tesoureiro', perfil: 'supervisor', nivel: 'privado', comunidades: ['moita'], ativo: true, modulos: { tesouraria: 'ver' } });
+      await setDoc(doc(db, 'users', BASIC), { email: BASIC, papel: 'registos', perfil: 'basic', nivel: 'publico', comunidades: ['porto'], ativo: true, modulos: { registos: 'editar' } });
+    });
+  });
+
+  it('Admin conta como CAF (configuração, bancos) e gere Supervisor e Basic, mas não Admin nem CAF', async () => {
+    const a = as(ADMIN);
+    await assertSucceeds(setDoc(doc(a, 'categorias', 'x'), { nome: 'X' }));
+    await assertSucceeds(getDocs(collection(a, 'banco_lotes')));
+    await assertSucceeds(setDoc(doc(a, 'users', 'novo@exemplo.pt'), { email: 'novo@exemplo.pt', papel: 'leitura', perfil: 'basic', modulos: { painel: 'ver' }, nivel: 'publico', comunidades: ['almada'], ativo: true }));
+    await assertFails(setDoc(doc(a, 'users', 'outro.admin@exemplo.pt'), { email: 'outro.admin@exemplo.pt', papel: 'caf', perfil: 'admin', nivel: 'confidencial', comunidades: ['*'], ativo: true }));
+    await assertFails(setDoc(doc(a, 'users', CAF), { email: CAF, papel: 'leitura', perfil: 'basic', nivel: 'publico', comunidades: ['*'], ativo: true }));
+    await assertSucceeds(setDoc(doc(a, 'acessos', 'hash-novo'), { ativo: true }));
+    const { deleteDoc } = await import('firebase/firestore');
+    await assertSucceeds(deleteDoc(doc(a, 'users', BASIC)));
+  });
+
+  it('Supervisor: Tesouraria Aprovar e Dados Externos Editar nas suas comunidades; nunca Configuração', async () => {
+    const s = as(SUP);
+    await assertSucceeds(setDoc(doc(s, 'banco_lotes', 'b-2026-05'), { periodo: '2026-05', registos: [] }));
+    await assertSucceeds(setDoc(doc(s, 'custos_fixos', 'moita-renda'), { comunidadeId: 'moita', nivel: 'privado', rubrica: 'Renda' }));
+    await assertFails(setDoc(doc(s, 'custos_fixos', 'cdr-renda2'), { comunidadeId: 'caldas-da-rainha', nivel: 'privado', rubrica: 'Renda' }));
+    await assertFails(setDoc(doc(s, 'custos_fixos', 'moita-venc'), { comunidadeId: 'moita', nivel: 'confidencial', rubrica: 'Vencimentos' }));
+    await assertSucceeds(setDoc(doc(s, 'fechos', '2026-05'), { estado: 'fechado' }));
+    await assertSucceeds(setDoc(doc(s, 'lotes', 'contribuir_2026_05_moita'), { origem: 'contribuir', comunidadeId: 'moita', periodo: '2026-05', registos: [] }));
+    await assertFails(setDoc(doc(s, 'lotes', 'contribuir_2026_05_almada'), { origem: 'contribuir', comunidadeId: 'almada', periodo: '2026-05', registos: [] }));
+    await assertSucceeds(setDoc(doc(s, 'lotes', 'assistencia_2026_05_moita'), { origem: 'assistencia', comunidadeId: 'moita', periodo: '2026-05', registos: [] }));
+    await assertFails(setDoc(doc(s, 'categorias', 'y'), { nome: 'Y' }));
+    await assertFails(setDoc(doc(s, 'users', 'z@exemplo.pt'), { email: 'z@exemplo.pt', papel: 'leitura', perfil: 'basic', nivel: 'publico', comunidades: ['moita'], ativo: true }));
+  });
+
+  it('Supervisor só com Tesouraria Ver lê os bancos mas não escreve nem fecha', async () => {
+    const s = as(SUP_VER);
+    await assertSucceeds(getDocs(collection(s, 'banco_lotes')));
+    await assertFails(setDoc(doc(s, 'banco_lotes', 'b-2026-06'), { periodo: '2026-06', registos: [] }));
+    await assertFails(setDoc(doc(s, 'fechos', '2026-06'), { estado: 'fechado' }));
+    await assertFails(setDoc(doc(s, 'lotes', 'assistencia_2026_06_moita'), { origem: 'assistencia', comunidadeId: 'moita', periodo: '2026-06', registos: [] }));
+  });
+
+  it('Basic com Registos Editar regista só presenças nas suas comunidades', async () => {
+    const b = as(BASIC);
+    await assertSucceeds(setDoc(doc(b, 'lotes', 'assistencia_2026_06_porto'), { origem: 'assistencia', comunidadeId: 'porto', periodo: '2026-06', registos: [] }));
+    await assertFails(setDoc(doc(b, 'lotes', 'assistencia_2026_06_almada'), { origem: 'assistencia', comunidadeId: 'almada', periodo: '2026-06', registos: [] }));
+    await assertFails(getDocs(collection(b, 'banco_lotes')));
+  });
+});

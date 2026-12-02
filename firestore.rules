@@ -31,7 +31,17 @@ service cloud.firestore {
     // Acesso com data de expiração (delegações): deixa de valer depois do fim desse dia.
     function naoExpirou() { return !('expiraEmTs' in profile()) || request.time < profile().expiraEmTs; }
     function isActive() { return isMaster() || (hasProfile() && profile().ativo == true && naoExpirou()); }
-    function papel() { return isMaster() ? 'master' : profile().papel; }
+    // Modelo novo (02/12/2026): perfil admin | supervisor | basic + módulos com nível ver | editar | aprovar.
+    // Transição: um Admin conta como CAF nas regras antigas; os módulos acrescentam permissões ao papel antigo.
+    function perfilNovo() { return isMaster() ? 'master' : profile().get('perfil', ''); }
+    function papel() { return isMaster() ? 'master' : (perfilNovo() == 'admin' ? 'caf' : profile().get('papel', '')); }
+    function nivelMod(n) { return n == 'aprovar' ? 3 : (n == 'editar' ? 2 : (n == 'ver' ? 1 : 0)); }
+    // Master e Admin: tudo; Configuração só eles; os outros pelo mapa de módulos.
+    function modNivel(m) {
+      return (isMaster() || perfilNovo() == 'admin') ? 3
+        : (m == 'configuracao' ? 0 : nivelMod(profile().get('modulos', {}).get(m, '')));
+    }
+    function podeMod(m, n) { return isActive() && modNivel(m) >= nivelMod(n); }
     function hasRole(roles) { return isActive() && papel() in roles; }
  
     function nivelNum(n) { return n == 'confidencial' ? 2 : (n == 'privado' ? 1 : 0); }
@@ -41,7 +51,9 @@ service cloud.firestore {
  
     // Registo de presenças: perfil Registos nas suas comunidades; os outros pelo acesso adicional (campo registos).
     // Master e CAF registam pelas regras gerais (canWriteCommunity).
-    function regComunidades() { return papel() == 'registos' ? profile().comunidades : profile().get('registos', []); }
+    function regComunidades() {
+      return (papel() == 'registos' || modNivel('registos') >= 2) ? profile().comunidades : profile().get('registos', []);
+    }
     function podeRegistar() { return !isMaster() && isActive() && regComunidades().size() > 0; }
     function regScope(c) { return podeRegistar() && (regComunidades().hasAny(['*']) || regComunidades().hasAny([c])); }
     // Delegar a app Presenças: marca podeDelegar, regista presenças, não é CAF e não é um delegado.
@@ -64,7 +76,7 @@ service cloud.firestore {
     // Quem pode alterar dados importados: só master e CAF (a importação normal é automática, pelo servidor).
     // O tesoureiro só consulta a sua comunidade.
     function canWriteCommunity(c) {
-      return hasRole(['master', 'caf']) && inScope(c);
+      return (hasRole(['master', 'caf']) || podeMod('dados', 'editar')) && inScope(c);
     }
     // Meses fechados só podem ser alterados pelo master.
     function periodOpen(p) {
@@ -79,6 +91,8 @@ service cloud.firestore {
     match /acessos/{id} {
       allow get: if true;
       allow list, write: if isMaster();
+      // O Admin mantém o índice quando grava utilizadores.
+      allow create, update, delete: if perfilNovo() == 'admin' && isActive();
       // Delegações: a entrada do índice leva quem delegou (só ele a pode apagar).
       allow create: if podeDelegar() && request.resource.data.keys().hasOnly(['ativo', 'delegadoPor'])
         && request.resource.data.ativo == true && request.resource.data.delegadoPor == myEmail();
@@ -89,6 +103,14 @@ service cloud.firestore {
     match /users/{email} {
       allow read: if isMaster() || hasRole(['caf']) || (signedIn() && myEmail() == email);
       allow write: if isMaster();
+      // Admin cria, altera e apaga utilizadores Supervisor e Basic (nunca Admin, Master ou perfis antigos CAF).
+      allow create, update: if perfilNovo() == 'admin' && isActive()
+        && request.resource.data.get('perfil', '') in ['supervisor', 'basic']
+        && request.resource.data.get('papel', '') != 'caf'
+        && request.resource.data.email == email
+        && (resource == null || (resource.data.get('perfil', '') in ['supervisor', 'basic', ''] && resource.data.get('papel', '') != 'caf'));
+      allow delete: if perfilNovo() == 'admin' && isActive()
+        && resource.data.get('perfil', '') in ['supervisor', 'basic', ''] && resource.data.get('papel', '') != 'caf';
       // Delegações: quem pode delegar cria (nunca por cima de um perfil existente), vê e apaga só as suas.
       allow list: if podeDelegar() && resource.data.get('delegadoPor', '') == myEmail();
       allow create: if podeDelegar() && delegacaoValida(email, request.resource.data);
@@ -98,12 +120,12 @@ service cloud.firestore {
     // ---------- entidades (configuração): só master e CAF alteram ----------
     // Apagar só é permitido na aplicação quando a entidade não tem dados; caso contrário desativa-se (ativo = false).
     match /comunidades/{id} { allow read: if isActive(); allow write: if hasRole(['master', 'caf']); }
-    match /contas/{id}      { allow read: if hasRole(['master', 'caf']); allow write: if hasRole(['master', 'caf']); }
+    match /contas/{id}      { allow read: if hasRole(['master', 'caf']) || podeMod('tesouraria', 'ver'); allow write: if hasRole(['master', 'caf']); }
     match /categorias/{id}  { allow read: if isActive(); allow write: if hasRole(['master', 'caf']); }
     // Dimensões do plano financeiro: centros de custo, projetos, fornecedores, contas analíticas.
     match /dimensoes/{id}   { allow read: if isActive(); allow write: if hasRole(['master', 'caf']); }
     // Regras de classificação dos extratos (texto do banco → categoria, fornecedor, centro de custo).
-    match /regras_banco/{id} { allow read: if isActive(); allow write: if hasRole(['master', 'caf']); }
+    match /regras_banco/{id} { allow read: if isActive(); allow write: if hasRole(['master', 'caf']) || podeMod('tesouraria', 'editar'); }
  
     // ---------- dados de origem (Jotform), em lotes mensais ----------
     // Confidencial: com nomes, NIF, email, IBAN.
@@ -111,7 +133,7 @@ service cloud.firestore {
       allow read: if isActive() && myNivel() >= 2 && inScope(resource.data.comunidadeId);
       allow create, update: if canWriteCommunity(request.resource.data.comunidadeId)
         && periodOpen(request.resource.data.periodo);
-      allow delete: if hasRole(['master', 'caf']) && periodOpen(resource.data.periodo);
+      allow delete: if (hasRole(['master', 'caf']) || (podeMod('dados', 'aprovar') && inScope(resource.data.comunidadeId))) && periodOpen(resource.data.periodo);
     }
     // Privado: sem dados pessoais (pseudónimos).
     match /lotes/{id} {
@@ -126,50 +148,52 @@ service cloud.firestore {
         && regScope(request.resource.data.comunidadeId)
         && periodOpen(request.resource.data.periodo)
         && (resource == null || (resource.data.origem == 'assistencia' && resource.data.comunidadeId == request.resource.data.comunidadeId));
-      allow delete: if hasRole(['master', 'caf']) && periodOpen(resource.data.periodo);
+      allow delete: if (hasRole(['master', 'caf']) || (podeMod('dados', 'aprovar') && inScope(resource.data.comunidadeId))) && periodOpen(resource.data.periodo);
     }
  
     // ---------- bancos (contas centrais): só master e CAF ----------
     match /banco_lotes/{id} {
-      allow read: if hasRole(['master', 'caf']);
-      allow create, update: if hasRole(['master', 'caf']) && periodOpen(request.resource.data.periodo);
-      allow delete: if hasRole(['master', 'caf']) && periodOpen(resource.data.periodo);
+      allow read: if hasRole(['master', 'caf']) || podeMod('tesouraria', 'ver');
+      allow create, update: if (hasRole(['master', 'caf']) || podeMod('tesouraria', 'editar')) && periodOpen(request.resource.data.periodo);
+      allow delete: if (hasRole(['master', 'caf']) || podeMod('tesouraria', 'aprovar')) && periodOpen(resource.data.periodo);
     }
  
     // ---------- custos fixos ----------
     match /custos_fixos/{id} {
       allow read: if isActive() && myNivel() >= nivelNum(resource.data.nivel) && inScope(resource.data.comunidadeId);
       allow write: if hasRole(['master', 'caf']);
+      allow create, update: if podeMod('tesouraria', 'editar') && myNivel() >= nivelNum(request.resource.data.nivel) && inScope(request.resource.data.comunidadeId);
+      allow delete: if podeMod('tesouraria', 'editar') && myNivel() >= nivelNum(resource.data.nivel) && inScope(resource.data.comunidadeId);
     }
  
     // ---------- resumos calculados ----------
     match /resumos/{id} {
       allow read: if isActive() && myNivel() >= 1 && inScope(resource.data.comunidadeId);
-      allow write: if hasRole(['master', 'caf']);
+      allow write: if hasRole(['master', 'caf']) || podeMod('dados', 'editar') || podeMod('tesouraria', 'editar');
     }
     // Página pública sem login: só a visão do site CCLX (consolidado).
     match /publico/{id} {
       allow read: if true;
-      allow write: if hasRole(['master', 'caf']);
+      allow write: if hasRole(['master', 'caf']) || podeMod('tesouraria', 'aprovar');
     }
     // Contas públicas por comunidade (sites): só com login.
     match /publico_sites/{id} {
       allow read: if isActive();
-      allow write: if hasRole(['master', 'caf']);
+      allow write: if hasRole(['master', 'caf']) || podeMod('tesouraria', 'aprovar');
     }
  
     // ---------- orçamento, fechos ----------
     match /orcamentos/{id} {
       allow read: if isActive() && myNivel() >= 1;
-      allow write: if hasRole(['master', 'caf']);
+      allow write: if hasRole(['master', 'caf']) || podeMod('tesouraria', 'editar');
     }
     match /orcamentos_versoes/{id} {
       allow read: if isActive() && myNivel() >= 1;
-      allow create: if hasRole(['master', 'caf']);
+      allow create: if hasRole(['master', 'caf']) || podeMod('tesouraria', 'editar');
     }
     match /fechos/{periodo} {
       allow read: if isActive();
-      allow write: if hasRole(['master', 'caf']);
+      allow write: if hasRole(['master', 'caf']) || podeMod('tesouraria', 'aprovar');
     }
  
     // ---------- configuração geral (ex.: tipo de evento que conta como celebração de domingo) ----------
@@ -216,6 +240,8 @@ service cloud.firestore {
     // ---------- pessoas: dados de referência confidenciais (nome, telefone, NIF, e-mail, comunidade) ----------
     match /pessoas/{id} {
       allow read, write: if hasRole(['master', 'caf']);
+      // Reconciliação (MB Way): quem vê Tesouraria consulta a base de pessoas.
+      allow read: if podeMod('tesouraria', 'ver') && myNivel() >= 2;
     }
  
     // ---------- peso de cada comunidade (repartição dos gerais e da bolsa geral), por mês ----------

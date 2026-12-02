@@ -17,6 +17,9 @@ export interface Perfil {
   nivel: Nivel;
   comunidades: string[]; // ['*'] = todas
   ativo: boolean;
+  /** Modelo novo (02/12/2026): perfil e nível por módulo (ver src/lib/modulos.ts). */
+  perfil?: import('./modulos').PerfilAcesso;
+  modulos?: import('./modulos').MapaModulos;
   /** Acesso adicional "Registos de presenças": comunidades onde regista (perfis que não são Registos). */
   registos?: string[];
   /** Pode delegar o acesso à app Presenças (marca dada pelo Master). */

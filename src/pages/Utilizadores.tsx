@@ -6,6 +6,7 @@ import { auth } from '../firebase';
 import { apagarPerfil, auditar, gravarPerfil, listarComunidades, listarPerfis } from '../lib/db';
 import { urlRegresso } from './Login';
 import { erroPerfil, filtrarPerfis, resumoAcessos, type FiltroPerfis } from '../lib/perfis';
+import { migrarPerfil, NOME_MODULO, NOME_PERFIL, type Modulo } from '../lib/modulos';
 import { hoje } from '../lib/format';
 import { MASTER_EMAILS, NIVEIS, NIVEL_LABEL, PAPEL_LABEL, type Nivel, type Papel, type Perfil } from '../lib/types';
 
@@ -22,6 +23,21 @@ export default function Utilizadores() {
   const [f, setF] = useState<FiltroPerfis>({ q: '', papel: '', comunidade: '', estado: '', semNome: false });
   const lista = filtrarPerfis(perfis.dados ?? [], f);
   const comFiltro = !!(f.q?.trim() || f.papel || f.comunidade || f.estado || f.semNome);
+  // Passagem para o modelo novo (perfis e módulos): o que muda em cada utilizador ainda não migrado.
+  const porMigrar = (perfis.dados ?? []).filter((x) => !x.perfil).map((antes) => ({ antes, depois: migrarPerfil(antes) }));
+  const [verMigracao, setVerMigracao] = useState(false);
+  const nomeCom = (id: string) => (id === '*' ? 'todas' : (coms.dados ?? []).find((c) => c.id === id)?.nome ?? id);
+  async function migrar() {
+    if (!confirm(`Passar ${porMigrar.length} utilizadores para o modelo novo (perfis e módulos)? O perfil antigo fica guardado para a transição.`)) return;
+    setMsg(null);
+    try {
+      for (const { depois } of porMigrar) await gravarPerfil(depois);
+      await auditar(acesso!.email, 'migrar perfis', porMigrar.map(({ antes, depois }) => `${antes.email}: ${antes.papel} → ${depois.perfil}`).join('; '));
+      setVerMigracao(false);
+      await perfis.recarregar();
+      setMsg(`${porMigrar.length} utilizadores passaram para o modelo novo.`);
+    } catch (e) { setMsg(mensagemErro(e)); }
+  }
   /** Envia ao utilizador o email de acesso do portal (link de entrada, em português). Não guarda nada neste dispositivo. */
   async function enviarAcesso(email: string) {
     await sendSignInLinkToEmail(auth, email, { url: urlRegresso(), handleCodeInApp: true });
@@ -38,6 +54,8 @@ export default function Utilizadores() {
       const p: Perfil = { ...edit, nome: edit.nome?.trim(), email: edit.email.trim().toLowerCase(), comunidades: edit.papel === 'caf' ? ['*'] : edit.comunidades };
       // O perfil Registos regista nas suas comunidades; CAF regista em todas: o acesso adicional não se aplica.
       if (p.papel === 'registos' || p.papel === 'caf') delete p.registos;
+      // Perfil já no modelo novo: até haver a grelha de módulos, o perfil e os módulos seguem o papel escolhido aqui.
+      if (p.perfil) { const m = migrarPerfil({ ...p, perfil: undefined, modulos: undefined }); p.perfil = m.perfil; p.modulos = m.modulos; p.comunidades = m.comunidades; delete p.registos; }
       if (!p.podeDelegar) delete p.podeDelegar;
       const erro = erroPerfil(p);
       if (erro) { setMsg(erro); return; }
@@ -68,6 +86,30 @@ export default function Utilizadores() {
         <button onClick={() => { setEnviarEmail(true); setEdit(novo()); }}>Novo utilizador</button>
       </div>
       {msg && <div className="aviso">{msg}</div>}
+      {porMigrar.length > 0 && (
+        <div className="nota" style={{ marginBottom: 12 }}>
+          {`${porMigrar.length} utilizadores ainda usam os perfis antigos. Passar para o modelo novo (Admin, Supervisor, Basic e módulos): `}
+          <button className="link" onClick={() => setVerMigracao(!verMigracao)}>{verMigracao ? 'Esconder' : 'Ver o que muda'}</button>
+          {verMigracao && <>
+            <div className="tabela" style={{ marginTop: 8 }}><table>
+              <thead><tr><th>Utilizador</th><th>Antes</th><th>Depois</th><th>Módulos</th><th>Comunidades</th></tr></thead>
+              <tbody>{porMigrar.map(({ antes, depois }) => {
+                const ganha = depois.comunidades.filter((c) => !antes.comunidades.includes(c) && !antes.comunidades.includes('*'));
+                return (
+                  <tr key={antes.email}>
+                    <td>{antes.nome || antes.email}<div className="small muted">{antes.email}</div></td>
+                    <td>{PAPEL_LABEL[antes.papel]}{antes.registos?.length ? ' + Registos' : ''}</td>
+                    <td>{NOME_PERFIL[depois.perfil!]}</td>
+                    <td className="small">{depois.perfil === 'admin' ? 'Todos (Aprovar)' : Object.entries(depois.modulos ?? {}).map(([m, n]) => `${NOME_MODULO[m as Modulo]} ${n === 'ver' ? 'Ver' : n === 'editar' ? 'Editar' : 'Aprovar'}`).join(', ')}</td>
+                    <td className="small">{depois.comunidades.map(nomeCom).join(', ')}{ganha.length ? <div><b>{`Passa a ver também: ${ganha.map(nomeCom).join(', ')}`}</b></div> : null}</td>
+                  </tr>
+                );
+              })}</tbody>
+            </table></div>
+            <div className="acoes"><button onClick={() => void migrar()}>{`Passar os ${porMigrar.length} para o modelo novo`}</button></div>
+          </>}
+        </div>
+      )}
       <div className="filtros" role="search" aria-label="Filtrar utilizadores">
         <label>Procurar<input value={f.q} placeholder="Nome ou email" onChange={(e) => setF({ ...f, q: e.target.value })} /></label>
         <label>Perfil
@@ -92,7 +134,7 @@ export default function Utilizadores() {
         <tbody>
           {lista.map((p) => (
             <tr key={p.email}>
-              <td>{p.nome?.trim() || <b>Sem nome</b>}</td><td>{p.email}</td><td>{PAPEL_LABEL[p.papel]}{resumoAcessos(p, hoje()).map((x) => <div key={x} className={`small${x === 'Expirado' ? '' : ' muted'}`}>{x === 'Expirado' ? <b>{x}</b> : x}</div>)}</td><td>{NIVEL_LABEL[p.nivel]}</td>
+              <td>{p.nome?.trim() || <b>Sem nome</b>}</td><td>{p.email}</td><td>{PAPEL_LABEL[p.papel]}{p.perfil && <div className="small muted">{`Novo: ${NOME_PERFIL[p.perfil]}`}</div>}{resumoAcessos(p, hoje()).map((x) => <div key={x} className={`small${x === 'Expirado' ? '' : ' muted'}`}>{x === 'Expirado' ? <b>{x}</b> : x}</div>)}</td><td>{NIVEL_LABEL[p.nivel]}</td>
               <td>{p.comunidades.includes('*') ? 'Todas' : p.comunidades.map((c) => nomes.get(c) ?? c).join(', ')}</td>
               <td>{p.ativo ? 'Ativo' : 'Inativo'}</td>
               <td><button className="link" onClick={() => { setEnviarEmail(false); setEdit(p); }}>Editar</button> · {p.ativo && <><button className="link" onClick={() => void reenviar(p.email)} title="Envia o link de entrada no portal para este email">Enviar email de acesso</button> · </>}<button className="link" onClick={() => remover(p.email)}>Remover</button></td>

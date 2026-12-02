@@ -62,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           else setAcesso({
             email, papel: p.papel, nivel: p.nivel, comunidades: p.comunidades?.length ? p.comunidades : [], ...(p.nome?.trim() ? { nome: p.nome.trim() } : {}),
             ...(p.registos?.length ? { registos: p.registos } : {}), ...(p.podeDelegar ? { podeDelegar: true } : {}),
+            ...(p.perfil ? { perfil: p.perfil, modulos: p.modulos ?? {} } : {}),
             ...(p.delegadoPor ? { delegadoPor: p.delegadoPor } : {}), ...(p.expiraEm ? { expiraEm: p.expiraEm } : {}),
           });
         } catch {
