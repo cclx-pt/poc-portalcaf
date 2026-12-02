@@ -51,3 +51,12 @@ describe('delegação', () => {
     expect(() => novaDelegacao({ ...base, comunidades: ['*'] }, todas, '2026-12-02', 't')).toThrow(/comunidade/);
   });
 });
+
+describe('modelo novo (perfis e módulos)', () => {
+  it('Registos em Editar regista nas comunidades da pessoa; Admin em todas; sem o módulo, em nenhuma', () => {
+    expect(comunidadesDeRegisto({ papel: 'tesoureiro', comunidades: ['moita', 'barreiro'], perfil: 'supervisor', modulos: { registos: 'editar' } })).toEqual(['moita', 'barreiro']);
+    expect(comunidadesDeRegisto({ papel: 'tesoureiro', comunidades: ['moita'], perfil: 'supervisor', modulos: { tesouraria: 'editar' } })).toEqual([]);
+    expect(comunidadesDeRegisto({ papel: 'caf', comunidades: ['*'], perfil: 'admin' })).toEqual(['*']);
+    expect(podeDelegar({ papel: 'tesoureiro', comunidades: ['moita'], perfil: 'supervisor', modulos: { registos: 'editar' }, podeDelegar: true })).toBe(true);
+  });
+});

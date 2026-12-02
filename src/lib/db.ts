@@ -17,6 +17,9 @@ export interface Acesso {
   papel: Perfil['papel'];
   nivel: Nivel;
   comunidades: string[];
+  /** Modelo novo: perfil e módulos (enquanto não migrado, derivam do papel). */
+  perfil?: Perfil['perfil'];
+  modulos?: Perfil['modulos'];
   /** Acesso adicional "Registos de presenças" (comunidades), marca de delegação e dados de uma delegação. */
   registos?: string[];
   podeDelegar?: boolean;
