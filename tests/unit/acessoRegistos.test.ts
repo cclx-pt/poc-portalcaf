@@ -18,6 +18,15 @@ describe('acessos adicionais: registos de presenças', () => {
     expect(podeDelegar({ papel: 'registos', comunidades: ['porto'] })).toBe(false);
     expect(podeDelegar({ papel: 'registos', comunidades: ['porto'], podeDelegar: true, delegadoPor: 'a@x.pt' })).toBe(false);
   });
+  it('Admin delega sempre, sem a marca; Master e CAF antigo não', () => {
+    const admin = { papel: 'caf' as const, perfil: 'admin' as const, comunidades: ['*'], modulos: {} };
+    expect(podeDelegar(admin)).toBe(true);
+    expect(podeDelegar({ ...admin, podeDelegar: true })).toBe(true);
+    expect(podeDelegar({ papel: 'caf', comunidades: ['*'] })).toBe(false);
+    expect(podeDelegar({ papel: 'master', comunidades: ['*'] })).toBe(false);
+    const eu = { ...admin, email: 'admin@x.pt' };
+    expect(novaDelegacao({ email: 'rui@x.pt', nome: 'Rui', comunidades: ['moita'], expiraEm: '2027-01-31' }, eu, '2026-12-21', 't').delegadoPor).toBe('admin@x.pt');
+  });
   it('acesso expirado: a partir do dia seguinte à data de expiração', () => {
     expect(expirado({ expiraEm: '2026-12-10' }, '2026-12-10')).toBe(false);
     expect(expirado({ expiraEm: '2026-12-10' }, '2026-12-11')).toBe(true);

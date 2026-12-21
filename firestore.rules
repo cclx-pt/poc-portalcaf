@@ -65,10 +65,11 @@ service cloud.firestore {
     function podeRegistarP(p) { return ativoP(p) && regComunidadesP(p).size() > 0; }
     function podeRegistar() { return !isMaster() && hasProfile() && podeRegistarP(profile()); }
     function regScope(c) { return !isMaster() && hasProfile() && ativoP(profile()) && regInP(regComunidadesP(profile()), c); }
-    // Delegar a app Presenças: marca podeDelegar, regista presenças, não é CAF e não é um delegado.
+    // Delegar a app Presenças: nunca um delegado. O Admin delega sempre (sem a marca, 21/12/2026);
+    // os outros precisam da marca podeDelegar, de registar presenças e de não serem CAF.
     function podeDelegarP(p) {
-      return podeRegistarP(p) && papelP(p) != 'caf'
-        && p.get('podeDelegar', false) == true && p.get('delegadoPor', '') == '';
+      return podeRegistarP(p) && p.get('delegadoPor', '') == ''
+        && (p.get('perfil', '') == 'admin' || (papelP(p) != 'caf' && p.get('podeDelegar', false) == true));
     }
     function podeDelegar() { return !isMaster() && hasProfile() && podeDelegarP(profile()); }
     // Perfil delegado válido: Registos, Público, ativo, com expiração futura, só nas comunidades de quem delega.

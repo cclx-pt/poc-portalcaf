@@ -176,7 +176,7 @@ export default function Utilizadores() {
               <div className="nota" style={{ marginTop: 10 }}>{`Perfil antigo (${PAPEL_LABEL[(perfis.dados ?? []).find((x) => x.email === edit.email)!.papel]}): ao guardar passa para o modelo novo, com os módulos abaixo.`}</div>
             )}
             {edit.perfil === 'admin' ? (
-              <p className="nota" style={{ marginTop: 12 }}>O Admin tem todos os módulos em Aprovar, incluindo a Configuração, todas as comunidades e nível Confidencial. Gere os utilizadores Supervisor e Basic.</p>
+              <p className="nota" style={{ marginTop: 12 }}>O Admin tem todos os módulos em Aprovar, incluindo a Configuração, todas as comunidades e nível Confidencial. Gere os utilizadores Supervisor e Basic e pode sempre delegar a app Presenças.</p>
             ) : (
               <fieldset style={{ marginTop: 12, border: '1px solid #e6e6e6' }}>
                 <legend className="small">Módulos e nível de acesso</legend>
