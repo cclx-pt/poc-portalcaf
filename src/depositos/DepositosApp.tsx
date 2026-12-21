@@ -31,13 +31,13 @@ export default function DepositosApp() {
   const { carregando, acesso, mod, temNivel } = useAuth();
   if (carregando) return <div className="pz"><div className="pz-login"><div className="pz-marca"><b>Depósitos.</b></div><p className="pz-muted" role="status">A carregar…</p></div></div>;
   if (!acesso) return <div className="pz"><LoginPresencas marca="Depósitos." /></div>;
-  if (!mod('dados', 'editar') || !temNivel('privado')) {
+  if (!(mod('depositos', 'editar') || mod('dados', 'editar')) || !temNivel('privado')) {
     return (
       <div className="pz"><div className="pz-login">
         <div className="pz-marca"><b>Depósitos.</b><span className="pz-muted pz-peq">CCLX</span></div>
         <div className="pz-login-caixa">
           <h1>Sem acesso</h1>
-          <p className="pz-muted">Não tem acesso ao registo de depósitos. Peça ao CAF o módulo Dados Externos em Editar.</p>
+          <p className="pz-muted">Não tem acesso ao registo de depósitos. Peça ao CAF o módulo Depósitos em Editar.</p>
           <a className="pz-btn claro bloco" href="#/">Abrir o portal CAF</a>
         </div>
       </div></div>

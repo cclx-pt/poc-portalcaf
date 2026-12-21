@@ -3,7 +3,7 @@ import { AuthProvider, useAuth, type Acao } from './auth/AuthProvider';
 import { FiltrosProvider } from './components/ui';
 import { SaidaSemGravarProvider } from './components/SaidaSemGravar';
 import Layout, { primeiraRota } from './components/Layout';
-import { soPresencas, type Modulo } from './lib/modulos';
+import { soDepositos, soPresencas, type Modulo } from './lib/modulos';
 import Login from './pages/Login';
 import Publico from './pages/Publico';
 import Painel from './pages/Painel';
@@ -42,12 +42,14 @@ function Protegido() {
   if (!acesso) return <Login />;
   // Quem só tem o módulo Registos usa só a app Presenças (#/presencas).
   if (soPresencas(acesso)) return <Navigate to="/presencas" replace />;
+  // Quem só tem o módulo Depósitos usa só a app Registar depósito.
+  if (soDepositos(acesso)) return <Navigate to="/registar-deposito" replace />;
   return <FiltrosProvider><Layout /></FiltrosProvider>;
 }
 
-function Se({ acao, m, nivel, children }: { acao?: Acao; m?: Modulo; nivel?: 'privado' | 'confidencial'; children: ReactElement }) {
+function Se({ acao, m, ms, nivel, children }: { acao?: Acao; m?: Modulo; ms?: Modulo[]; nivel?: 'privado' | 'confidencial'; children: ReactElement }) {
   const { pode, mod, temNivel } = useAuth();
-  if ((acao && !pode(acao)) || (m && !mod(m)) || (nivel && !temNivel(nivel))) return <div className="aviso">Sem permissão para esta área.</div>;
+  if ((acao && !pode(acao)) || (m && !mod(m)) || (ms && !ms.some((x) => mod(x))) || (nivel && !temNivel(nivel))) return <div className="aviso">Sem permissão para esta área.</div>;
   return children;
 }
 
@@ -73,7 +75,7 @@ export default function App() {
           <Route element={<Protegido />}>
             <Route index element={<Inicio />} />
             <Route path="entradas" element={<Se m="dados" nivel="privado"><Fonte key="c" origem="contribuir" /></Se>} />
-            <Route path="depositos" element={<Se m="dados" nivel="privado"><Fonte key="d" origem="depositos" /></Se>} />
+            <Route path="depositos" element={<Se ms={['dados', 'depositos']} nivel="privado"><Fonte key="d" origem="depositos" /></Se>} />
             <Route path="reembolsos" element={<Se m="dados" nivel="privado"><Fonte key="r" origem="despesas" /></Se>} />
             <Route path="registos/presencas" element={<Se m="registos" nivel="privado"><Assistencia /></Se>} />
             <Route path="registos/presencas/novo" element={<Se acao="registar"><RegistarPresencas /></Se>} />

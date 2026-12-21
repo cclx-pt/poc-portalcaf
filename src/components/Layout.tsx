@@ -22,9 +22,9 @@ const GRUPOS: { id: string; titulo?: string; itens: Item[] }[] = [
   { id: 'dados', titulo: 'Dados Externos', itens: [
     { to: '/entradas-conjunto', nome: 'Entradas: contribuições e depósitos', Icone: Wallet, ver: noModulo('dados') },
     { to: '/entradas', nome: 'Contribuir', Icone: HandCoins, ver: noModulo('dados') },
-    { to: '/depositos', nome: 'Depósitos de coletas', Icone: Banknote, ver: noModulo('dados') },
+    { to: '/depositos', nome: 'Depósitos de coletas', Icone: Banknote, ver: (p) => privado(p) && (p.mod('dados') || p.mod('depositos')) },
     { to: '/reembolsos', nome: 'Reembolsos e despesas', Icone: Receipt, ver: noModulo('dados') },
-    { to: '/registar-deposito', nome: 'Registar depósito (telemóvel)', Icone: Smartphone, ver: (p) => privado(p) && p.mod('dados', 'editar') },
+    { to: '/registar-deposito', nome: 'Registar depósito (telemóvel)', Icone: Smartphone, ver: (p) => privado(p) && (p.mod('depositos', 'editar') || p.mod('dados', 'editar')) },
   ] },
   { id: 'tesouraria', titulo: 'Tesouraria', itens: [
     { to: '/bancos', nome: 'Bancos (extratos e saldos)', Icone: Landmark, ver: noModulo('tesouraria') },

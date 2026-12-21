@@ -3,10 +3,11 @@ import { renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 const sync = <T,>(v: T) => Object.assign(Promise.resolve(v), { __sync: v });
 let comDados = true;
+let modulo = 'dados';
 vi.mock('../../src/auth/AuthProvider', () => ({ useAuth: () => ({
   carregando: false, sair: async () => {},
   acesso: { email: 'ana@x.pt', nome: 'Ana', papel: 'tesoureiro', nivel: 'privado', comunidades: ['moita', 'almada'] },
-  mod: (m: string, n = 'ver') => comDados && m === 'dados' && (n === 'ver' || n === 'editar'),
+  mod: (m: string, n = 'ver') => comDados && m === modulo && (n === 'ver' || n === 'editar'),
   temNivel: (n: string) => n !== 'confidencial', pode: () => false,
 }) }));
 vi.mock('../../src/firebase', () => ({ db: {}, auth: {} }));
@@ -30,6 +31,13 @@ describe('app Depósitos (#/registar-deposito)', () => {
     expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
     for (const t of ['Depósitos.', 'Moita', 'Almada', 'CGD', 'Santander', 'Registar depósito', 'Os meus']) expect(html).toContain(t);
     expect(html).not.toContain('>Geral<');
+  });
+  it('com o módulo Depósitos em Editar (sem Dados Externos) também regista', async () => {
+    comDados = true; modulo = 'depositos';
+    const { default: DepositosApp } = await import('../../src/depositos/DepositosApp');
+    const html = renderToString(<MemoryRouter initialEntries={['/registar-deposito']}><DepositosApp /></MemoryRouter>).replace(/<!-- -->/g, '');
+    expect(html).toContain('Registar depósito');
+    modulo = 'dados';
   });
   it('sem Dados Externos Editar: aviso, sem formulário', async () => {
     comDados = false;

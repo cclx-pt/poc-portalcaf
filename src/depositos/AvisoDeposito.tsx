@@ -16,7 +16,7 @@ const lerDispensa = () => { try { return localStorage.getItem(CHAVE); } catch { 
 export function AvisoDeposito({ estilo, hojeISO, semRegistar }: { estilo: 'pz' | 'portal'; hojeISO?: string; semRegistar?: boolean }) {
   const { acesso, mod, temNivel } = useAuth();
   const dia = hojeISO ?? hoje();
-  const ativo = !!acesso && mod('dados', 'editar') && temNivel('privado');
+  const ativo = !!acesso && (mod('depositos', 'editar') || mod('dados', 'editar')) && temNivel('privado');
   const meus = useCarregar(() => (ativo ? listarMeusDepositos(acesso!, Number(dia.slice(0, 4))) : Promise.resolve([])), [ativo, acesso?.email, dia]);
   const [dispensa, setDispensa] = useState(lerDispensa);
   if (!ativo || meus.aCarregar || meus.erro) return null;

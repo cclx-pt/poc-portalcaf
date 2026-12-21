@@ -392,6 +392,7 @@ describe('modelo novo: perfis e módulos (02/12/2026)', () => {
   const SUP = 'sup.moita@exemplo.pt';
   const SUP_VER = 'sup.ver@exemplo.pt';
   const BASIC = 'basic.porto@exemplo.pt';
+  const DEP = 'dep.moita@exemplo.pt';
   beforeEach(async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       const db = ctx.firestore();
@@ -400,6 +401,7 @@ describe('modelo novo: perfis e módulos (02/12/2026)', () => {
         modulos: { tesouraria: 'aprovar', dados: 'editar', registos: 'editar', configuracao: 'aprovar' } });
       await setDoc(doc(db, 'users', SUP_VER), { email: SUP_VER, papel: 'tesoureiro', perfil: 'supervisor', nivel: 'privado', comunidades: ['moita'], ativo: true, modulos: { tesouraria: 'ver' } });
       await setDoc(doc(db, 'users', BASIC), { email: BASIC, papel: 'registos', perfil: 'basic', nivel: 'publico', comunidades: ['porto'], ativo: true, modulos: { registos: 'editar' } });
+      await setDoc(doc(db, 'users', DEP), { email: DEP, papel: 'leitura', perfil: 'basic', nivel: 'privado', comunidades: ['moita'], ativo: true, modulos: { depositos: 'editar' } });
     });
   });
 
@@ -427,6 +429,20 @@ describe('modelo novo: perfis e módulos (02/12/2026)', () => {
     await assertSucceeds(setDoc(doc(s, 'lotes', 'assistencia_2026_05_moita'), { origem: 'assistencia', comunidadeId: 'moita', periodo: '2026-05', registos: [] }));
     await assertFails(setDoc(doc(s, 'categorias', 'y'), { nome: 'Y' }));
     await assertFails(setDoc(doc(s, 'users', 'z@exemplo.pt'), { email: 'z@exemplo.pt', papel: 'leitura', perfil: 'basic', nivel: 'publico', comunidades: ['moita'], ativo: true }));
+  });
+
+  it('módulo Depósitos Editar: grava lotes de depósitos e anexos só na sua comunidade; nada mais dos dados externos', async () => {
+    const { arrayUnion, increment } = await import('firebase/firestore');
+    const d = as(DEP);
+    const lote = (origem: string, c = 'moita') => ({ id: `${origem}_2026_11_${c}`, origem, ano: 2026, mes: 11, periodo: '2026-11', comunidadeId: c, total: 10, n: 1,
+      registos: [{ id: 'portal-dep-1', data: '2026-11-30', valor: 10, categoria: 'Coletas em dinheiro' }] });
+    await assertSucceeds(setDoc(doc(d, 'lotes', 'depositos_2026_11_moita'), lote('depositos')));
+    await assertFails(setDoc(doc(d, 'lotes', 'depositos_2026_11_almada'), lote('depositos', 'almada')));
+    await assertFails(setDoc(doc(d, 'lotes', 'contribuir_2026_11_moita'), lote('contribuir')));
+    await assertSucceeds(setDoc(doc(d, 'lotes_conf', 'depositos_2026_11_moita'), { id: 'depositos_2026_11_moita', origem: 'depositos', ano: 2026, mes: 11, periodo: '2026-11', comunidadeId: 'moita',
+      registos: arrayUnion({ id: 'portal-dep-1', pessoa: 'D', email: DEP }), total: increment(10), n: increment(1) }, { merge: true }));
+    await assertSucceeds(setDoc(doc(d, 'depositos_anexos', 'portal-dep-1'), { comunidadeId: 'moita', periodo: '2026-11', imagens: ['x'], criadoPor: DEP, criadoEm: 'agora' }));
+    await assertFails(setDoc(doc(as(SUP_VER), 'depositos_anexos', 'portal-dep-2'), { comunidadeId: 'moita', periodo: '2026-11', imagens: ['x'], criadoPor: SUP_VER, criadoEm: 'agora' }));
   });
 
   it('Depósitos no portal: Dados Editar grava o anexo e o lote confidencial sem o ler; os outros não', async () => {

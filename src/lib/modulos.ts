@@ -5,7 +5,7 @@
  */
 import type { Papel, Perfil } from './types';
 
-export const MODULOS = ['painel', 'dados', 'tesouraria', 'analise', 'registos', 'ferramentas', 'configuracao'] as const;
+export const MODULOS = ['painel', 'dados', 'depositos', 'tesouraria', 'analise', 'registos', 'ferramentas', 'configuracao'] as const;
 export type Modulo = (typeof MODULOS)[number];
 export const NIVEIS_MODULO = ['ver', 'editar', 'aprovar'] as const;
 export type NivelModulo = (typeof NIVEIS_MODULO)[number];
@@ -13,13 +13,13 @@ export type PerfilAcesso = 'admin' | 'supervisor' | 'basic';
 export type MapaModulos = Partial<Record<Modulo, NivelModulo>>;
 
 export const NOME_MODULO: Record<Modulo, string> = {
-  painel: 'Painel', dados: 'Dados Externos', tesouraria: 'Tesouraria', analise: 'Análise', registos: 'Registos', ferramentas: 'Ferramentas', configuracao: 'Configuração',
+  painel: 'Painel', dados: 'Dados Externos', depositos: 'Depósitos', tesouraria: 'Tesouraria', analise: 'Análise', registos: 'Registos', ferramentas: 'Ferramentas', configuracao: 'Configuração',
 };
 export const NOME_PERFIL: Record<PerfilAcesso | 'master', string> = { master: 'Master', admin: 'Admin', supervisor: 'Supervisor', basic: 'Basic' };
 
 /** Modelos que pré-preenchem a grelha de módulos (ajustam-se pessoa a pessoa). */
 export const MODELOS: Record<Exclude<PerfilAcesso, 'admin'>, MapaModulos> = {
-  supervisor: { painel: 'ver', dados: 'ver', analise: 'ver', tesouraria: 'ver', registos: 'editar', ferramentas: 'ver' },
+  supervisor: { painel: 'ver', dados: 'ver', depositos: 'ver', analise: 'ver', tesouraria: 'ver', registos: 'editar', ferramentas: 'ver' },
   basic: { registos: 'editar' },
 };
 
@@ -94,7 +94,7 @@ export function papelCompat(perfil: PerfilAcesso, modulos: MapaModulos): Papel {
 export function soPresencas(a: Base): boolean {
   if (a.papel === 'master' || a.perfil === 'admin' || (!a.perfil && a.papel === 'caf')) return false;
   const mapa = a.perfil ? a.modulos ?? {} : modulosDe(a);
-  return MODULOS.every((m) => m === 'registos' || !mapa[m]) && podeNoModulo(a, 'registos', 'editar');
+  return MODULOS.every((m) => m === 'registos' || m === 'depositos' || !mapa[m]) && podeNoModulo(a, 'registos', 'editar');
 }
 
 /** Nome do perfil para mostrar: o novo quando existe, senão o antigo. */
@@ -111,4 +111,14 @@ export function comModelo(p: Perfil, perfil: PerfilAcesso): Perfil {
     ...p, perfil, modulos, papel: papelCompat(perfil, modulos),
     ...(perfil === 'admin' ? { comunidades: ['*'], nivel: 'confidencial' as const } : {}),
   };
+}
+
+/** Depósitos: módulo próprio (21/12/2026); Dados Externos dá o mesmo nível até à limpeza do PR 3. */
+export const podeDepositos = (a: Base, n: NivelModulo) => podeNoModulo(a, 'depositos', n) || podeNoModulo(a, 'dados', n);
+
+/** Só tem a app Registar depósito: o único módulo é Depósitos (Editar ou mais). */
+export function soDepositos(a: Base): boolean {
+  if (!a.perfil || a.perfil === 'admin') return false;
+  const mapa = a.modulos ?? {};
+  return MODULOS.every((m) => m === 'depositos' || !mapa[m]) && podeNoModulo(a, 'depositos', 'editar');
 }
