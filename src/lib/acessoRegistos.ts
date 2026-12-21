@@ -4,6 +4,7 @@
  *   "Registos de presenças", com as suas comunidades (`registos`).
  * - Quem regista presenças e tem a marca `podeDelegar` pode delegar o acesso à app Presenças: perfil Registos, nível
  *   Público, comunidades dentro das suas e uma data de expiração (sem prazo máximo). Um delegado não pode delegar.
+ * - O Admin delega sempre, sem precisar da marca (21/12/2026).
  * As regras do Firestore impõem o mesmo (firestore.rules).
  */
 import type { Papel, Perfil } from './types';
@@ -20,8 +21,15 @@ export function comunidadesDeRegisto(a: Base): string[] {
   return a.registos ?? [];
 }
 export const podeRegistar = (a: Base) => comunidadesDeRegisto(a).length > 0;
-/** Pode delegar: tem a marca, regista presenças, não é Master nem CAF (esses gerem os Utilizadores) e não é um delegado. */
-export const podeDelegar = (a: Base) => !!a.podeDelegar && !a.delegadoPor && a.papel !== 'master' && a.papel !== 'caf' && a.perfil !== 'admin' && podeRegistar(a);
+/**
+ * Pode delegar: nunca um delegado nem o Master. O Admin delega sempre, sem a marca; os outros precisam da marca e de
+ * registar presenças (o CAF antigo, sem o perfil Admin, não delega).
+ */
+export const podeDelegar = (a: Base) => {
+  if (a.delegadoPor || a.papel === 'master') return false;
+  if (a.perfil === 'admin') return true;
+  return !!a.podeDelegar && a.papel !== 'caf' && podeRegistar(a);
+};
 /** Expirado a partir do dia seguinte à data de expiração (AAAA-MM-DD). */
 export const expirado = (p: { expiraEm?: string }, hoje: string) => !!p.expiraEm && p.expiraEm < hoje;
 

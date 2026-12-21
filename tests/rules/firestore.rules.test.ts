@@ -417,6 +417,17 @@ describe('modelo novo: perfis e módulos (02/12/2026)', () => {
     await assertSucceeds(deleteDoc(doc(a, 'users', BASIC)));
   });
 
+  it('Admin delega a app Presenças sem a marca podeDelegar: cria, vê e apaga as suas delegações', async () => {
+    const a = as(ADMIN);
+    const d = { email: 'ajuda@exemplo.pt', nome: 'Ajuda', papel: 'registos', nivel: 'publico', comunidades: ['moita'], ativo: true,
+      delegadoPor: ADMIN, delegadoEm: '2026-12-21T10:00:00Z', expiraEm: '2026-12-31', expiraEmTs: Timestamp.fromMillis(Date.now() + 7 * 864e5) };
+    await assertSucceeds(setDoc(doc(a, 'users', 'ajuda@exemplo.pt'), d));
+    await assertSucceeds(getDocs(query(collection(a, 'users'), where('delegadoPor', '==', ADMIN))));
+    await assertFails(setDoc(doc(a, 'users', 'ajuda2@exemplo.pt'), { ...d, email: 'ajuda2@exemplo.pt', comunidades: ['*'] }));
+    const { deleteDoc } = await import('firebase/firestore');
+    await assertSucceeds(deleteDoc(doc(a, 'users', 'ajuda@exemplo.pt')));
+  });
+
   it('Supervisor: Tesouraria Aprovar e Dados Externos Editar nas suas comunidades; nunca Configuração', async () => {
     const s = as(SUP);
     await assertSucceeds(setDoc(doc(s, 'banco_lotes', 'b-2026-05'), { periodo: '2026-05', registos: [] }));
