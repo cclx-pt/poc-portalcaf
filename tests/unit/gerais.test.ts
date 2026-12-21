@@ -404,6 +404,7 @@ describe('categoria com nome mudado', () => {
     const m = mes(calcularResumos(base({ categorias: cats, banco, custosFixos })), 'almada', 3);
     expect(m.despesasPorCategoria['02.03 Telecomunicações']).toBe(45);
     expect(m.despesasPorCategoria['02.03 Comunicações']).toBeUndefined();
-    expect(m.rubricas.saida['02 Instalações'].local).toBe(55);
+    // O custo fixo (nome antigo) é reconhecido como pago pelo movimento (nome novo): conta só o real (decisão do CAF, 21/12/2026).
+    expect(m.rubricas.saida['02 Instalações'].local).toBe(45);
   });
 });
