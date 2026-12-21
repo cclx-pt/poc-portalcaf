@@ -33,6 +33,8 @@ import { lazy, Suspense, type ReactElement } from 'react';
 
 /** App Presenças. (v2), carregada só quando se abre #/presencas. */
 const PresencasApp = lazy(() => import('./presencas/PresencasApp'));
+/** App Depósitos. (registo de depósitos no telemóvel, substitui o Jotform), carregada só quando se abre #/registar-deposito. */
+const DepositosApp = lazy(() => import('./depositos/DepositosApp'));
 
 function Protegido() {
   const { carregando, acesso } = useAuth();
@@ -67,6 +69,7 @@ export default function App() {
           {/* A versão anterior (#/registar) foi retirada (02/12/2026): os links antigos abrem a app Presenças. */}
           <Route path="/registar/*" element={<Navigate to="/presencas" replace />} />
           <Route path="/presencas/*" element={<Suspense fallback={<div className="login"><p className="muted">A carregar…</p></div>}><PresencasApp /></Suspense>} />
+          <Route path="/registar-deposito/*" element={<Suspense fallback={<div className="login"><p className="muted">A carregar…</p></div>}><DepositosApp /></Suspense>} />
           <Route element={<Protegido />}>
             <Route index element={<Inicio />} />
             <Route path="entradas" element={<Se m="dados" nivel="privado"><Fonte key="c" origem="contribuir" /></Se>} />

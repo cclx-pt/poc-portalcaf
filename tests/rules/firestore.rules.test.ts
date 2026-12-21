@@ -429,6 +429,24 @@ describe('modelo novo: perfis e módulos (02/12/2026)', () => {
     await assertFails(setDoc(doc(s, 'users', 'z@exemplo.pt'), { email: 'z@exemplo.pt', papel: 'leitura', perfil: 'basic', nivel: 'publico', comunidades: ['moita'], ativo: true }));
   });
 
+  it('Depósitos no portal: Dados Editar grava o anexo e o lote confidencial sem o ler; os outros não', async () => {
+    const { arrayUnion, increment } = await import('firebase/firestore');
+    const s = as(SUP);
+    const anexo = (quem: string, c = 'moita') => ({ comunidadeId: c, periodo: '2026-11', imagens: ['data:image/jpeg;base64,AA'], criadoPor: quem, criadoEm: 'agora' });
+    await assertSucceeds(setDoc(doc(s, 'depositos_anexos', 'portal-dep-1'), anexo(SUP)));
+    await assertFails(setDoc(doc(s, 'depositos_anexos', 'portal-dep-2'), anexo(SUP, 'almada')));
+    await assertFails(setDoc(doc(s, 'depositos_anexos', 'portal-dep-3'), anexo('outro@exemplo.pt')));
+    await assertSucceeds(getDoc(doc(s, 'depositos_anexos', 'portal-dep-1')));
+    await assertFails(setDoc(doc(as(BASIC), 'depositos_anexos', 'portal-dep-4'), anexo(BASIC, 'porto')));
+    await assertFails(getDoc(doc(as(BASIC), 'depositos_anexos', 'portal-dep-1')));
+    const reg = { id: 'portal-dep-1', data: '2026-11-30', valor: 10, categoria: 'Coletas em dinheiro', pessoa: 'Sup', email: SUP };
+    await assertSucceeds(setDoc(doc(s, 'lotes_conf', 'depositos_2026_11_moita'), { id: 'depositos_2026_11_moita', origem: 'depositos', ano: 2026, mes: 11, periodo: '2026-11', comunidadeId: 'moita',
+      registos: arrayUnion(reg), total: increment(10), n: increment(1) }, { merge: true }));
+    await assertFails(getDoc(doc(s, 'lotes_conf', 'depositos_2026_11_moita')));
+    await assertSucceeds(getDoc(doc(s, 'lotes', 'depositos_2026_10_moita')));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'lotes', 'depositos_2026_10_moita')));
+  });
+
   it('Supervisor só com Tesouraria Ver lê os bancos mas não escreve nem fecha', async () => {
     const s = as(SUP_VER);
     await assertSucceeds(getDocs(collection(s, 'banco_lotes')));

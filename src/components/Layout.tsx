@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Calculator, ChevronDown, PanelLeftClose, PanelLeftOpen, type LucideIcon, Banknote, Bug, Building2, Percent, Contact, CalendarCheck, CalendarX, ChartColumn, ClipboardList, Droplets, FileSpreadsheet, FileText, Globe, HandCoins, HeartHandshake, Landmark, LayoutDashboard, ListChecks, LockKeyhole, PiggyBank, Receipt, Scale, Settings, ShieldCheck, Users, Wallet, X, Menu as MenuIcon } from 'lucide-react';
+import { Calculator, ChevronDown, PanelLeftClose, PanelLeftOpen, type LucideIcon, Banknote, Bug, Building2, Percent, Contact, CalendarCheck, CalendarX, ChartColumn, ClipboardList, Droplets, FileSpreadsheet, FileText, Globe, HandCoins, HeartHandshake, Landmark, LayoutDashboard, ListChecks, LockKeyhole, PiggyBank, Receipt, Scale, Settings, ShieldCheck, Users, Wallet, X, Smartphone, Menu as MenuIcon } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { useCarregar, useFiltros, Rodape } from './ui';
 import { BotaoReportar } from './Reportar';
@@ -24,6 +24,7 @@ const GRUPOS: { id: string; titulo?: string; itens: Item[] }[] = [
     { to: '/entradas', nome: 'Contribuir', Icone: HandCoins, ver: noModulo('dados') },
     { to: '/depositos', nome: 'Depósitos de coletas', Icone: Banknote, ver: noModulo('dados') },
     { to: '/reembolsos', nome: 'Reembolsos e despesas', Icone: Receipt, ver: noModulo('dados') },
+    { to: '/registar-deposito', nome: 'Registar depósito (telemóvel)', Icone: Smartphone, ver: (p) => privado(p) && p.mod('dados', 'editar') },
   ] },
   { id: 'tesouraria', titulo: 'Tesouraria', itens: [
     { to: '/bancos', nome: 'Bancos (extratos e saldos)', Icone: Landmark, ver: noModulo('tesouraria') },
