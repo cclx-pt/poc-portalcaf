@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Trash2 } from 'lucide-react';
+import { Camera, Check, Image as ImageIcon, Trash2 } from 'lucide-react';
 import '@fontsource/inter/400.css';
 import '@fontsource/inter/500.css';
 import '@fontsource/inter/600.css';
@@ -7,6 +7,7 @@ import '@fontsource/inter/700.css';
 import '@fontsource/inter/800.css';
 import '../presencas/presencas.css';
 import { useAuth } from '../auth/AuthProvider';
+import { LogoBanco } from '../components/LogoBanco';
 import { mensagemErro, useCarregar } from '../components/ui';
 import { auditar, listarComunidades, listarFechos } from '../lib/db';
 import { CONTAS, confDe, entradaDeRegisto, opcoesCaixa, registosDeposito, validarDeposito, ID_DEPOSITO, type EntradaDeposito } from '../lib/depositos';
@@ -143,7 +144,12 @@ function Formulario({ comunidades, edicao, aoFechar }: { comunidades: Comunidade
       </fieldset>
       <fieldset className="pz-campo" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend style={{ padding: 0, marginBottom: 6 }}>Conta do depósito</legend>
-        <div className="pz-chips">{CONTAS.map((c) => <button type="button" key={c} className="pz-chip" aria-pressed={e.conta === c} onClick={() => setE({ ...e, conta: c })}>{c}</button>)}</div>
+        <div className="pz-chips">{CONTAS.map((c) => (
+          <button type="button" key={c} className="pz-chip" aria-label={c} title={c} aria-pressed={e.conta === c} onClick={() => setE({ ...e, conta: c })}
+            style={{ padding: '6px 14px', minHeight: 52 }}>
+            <LogoBanco banco={c === 'CGD' ? 'cgd' : 'santander'} tamanho={40} />
+          </button>
+        ))}</div>
       </fieldset>
       <label className="pz-campo">Data do talão<input type="date" value={e.data} max={hoje()} onChange={(ev) => setE({ ...e, data: ev.target.value })} /></label>
       <label className="pz-campo">Valor depositado (€)<input inputMode="decimal" placeholder="0,00" value={e.valor} onChange={(ev) => setE({ ...e, valor: ev.target.value })} />
@@ -163,7 +169,19 @@ function Formulario({ comunidades, edicao, aoFechar }: { comunidades: Comunidade
               </div>
             ))}
           </div>}
-          {anexos.length < MAX_ANEXOS && <input type="file" accept="image/*" capture="environment" multiple aria-label="Tirar ou escolher fotografias" onChange={(ev) => { void juntarFotos(ev.target.files); ev.target.value = ''; }} />}
+          {anexos.length < MAX_ANEXOS && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {/* Câmara: abre logo a câmara traseira do telemóvel. Galeria: escolhe fotografias já tiradas. */}
+              <label className="pz-btn escuro" style={{ cursor: 'pointer' }}>
+                <Camera size={18} aria-hidden /> Tirar fotografia
+                <input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(ev) => { void juntarFotos(ev.target.files); ev.target.value = ''; }} />
+              </label>
+              <label className="pz-btn claro" style={{ cursor: 'pointer' }}>
+                <ImageIcon size={18} aria-hidden /> Escolher da galeria
+                <input type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={(ev) => { void juntarFotos(ev.target.files); ev.target.value = ''; }} />
+              </label>
+            </div>
+          )}
           <span className="pz-ajuda">Até {MAX_ANEXOS} fotografias. PDF não é aceite.</span>
         </div>
       )}

@@ -31,6 +31,11 @@ describe('app Depósitos (#/registar-deposito)', () => {
     expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
     for (const t of ['Depósitos.', 'Moita', 'Almada', 'CGD', 'Santander', 'Registar depósito', 'Os meus']) expect(html).toContain(t);
     expect(html).not.toContain('>Geral<');
+    expect(html).toContain('bancos/cgd.png');
+    expect(html).toContain('bancos/santander.png');
+    expect(html).toContain('Tirar fotografia');
+    expect(html).toContain('capture="environment"');
+    expect(html).toContain('Escolher da galeria');
   });
   it('com o módulo Depósitos em Editar (sem Dados Externos) também regista', async () => {
     comDados = true; modulo = 'depositos';
