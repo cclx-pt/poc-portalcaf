@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eDepositoDoPortal, entradaDeRegisto, opcoesCaixa, registosDeposito, validarDeposito, type EntradaDeposito } from '../../src/lib/depositos';
+import { confDe, eDepositoDoPortal, entradaDeRegisto, opcoesCaixa, registosDeposito, validarDeposito, type EntradaDeposito } from '../../src/lib/depositos';
 
 const HOJE = '2026-12-21';
 const ok: EntradaDeposito = { comunidadeId: 'moita', conta: 'CGD', data: '2026-11-30', valor: '125,50', caixa: '11/2026', descricao: '' };
@@ -51,15 +51,15 @@ describe('registo de depósitos: registos gravados', () => {
     expect(r.priv.extra).toEqual({ conta: 'CGD', caixa: '11/2026', registadoEm: '2026-12-21T10:00:00.000Z' });
     expect(r.priv).not.toHaveProperty('pessoa');
     expect(r.priv).not.toHaveProperty('email');
-    expect(r.priv).not.toHaveProperty('descricao');
     expect(r.priv.pessoaRef).toBeTruthy();
     expect(r.conf).toMatchObject({ pessoa: 'Ana Silva', email: 'ana@exemplo.pt', pessoaRef: r.priv.pessoaRef });
     expect(r.conf).not.toHaveProperty('descricao');
   });
-  it('descrição só no confidencial, quando preenchida', async () => {
+  it('descrição nos dois níveis, quando preenchida; o confidencial reconstrói-se a partir do privado', async () => {
     const r = await registosDeposito({ ...ok, descricao: '  Culto de domingo ' }, eu, 'portal-dep-x2', 'agora');
     expect(r.conf.descricao).toBe('Culto de domingo');
-    expect(r.priv).not.toHaveProperty('descricao');
+    expect(r.priv.descricao).toBe('Culto de domingo');
+    expect(confDe(r.priv, eu)).toEqual(r.conf);
   });
   it('ids do portal e volta ao formulário para corrigir', async () => {
     const r = await registosDeposito(ok, eu, 'portal-dep-x3', 'agora');

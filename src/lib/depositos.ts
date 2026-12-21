@@ -2,7 +2,7 @@
  * Registo de depósitos de coletas no portal (substitui o formulário Jotform "CCLX - REGISTO DE DEPÓSITOS").
  * Desenho: docs/superpowers/specs/2026-12-21-depositos-nativos-design.md
  * Cada depósito é um registo "portal-dep-…" no lote de depósitos do mês do talão e da comunidade:
- * sem dados pessoais em `lotes`; nome, email e descrição só em `lotes_conf`.
+ * sem dados pessoais em `lotes`; nome e email só em `lotes_conf`.
  */
 import { parseNumero, r2 } from './format';
 import { pseudonimo } from './fontes';
@@ -46,12 +46,14 @@ export function opcoesCaixa(hoje: string): string[] {
 export async function registosDeposito(e: EntradaDeposito, eu: { email: string; nome?: string }, id: string, agora: string) {
   const pessoa = eu.nome?.trim() || eu.email;
   const pessoaRef = await pseudonimo({ id, data: e.data, valor: 0, categoria: '', email: eu.email });
+  // A descrição fica nos dois níveis (o ecrã pede para não escrever nomes): assim quem regista consegue corrigir
+  // o registo confidencial sem o poder ler (arrayRemove precisa do registo exato).
+  const descricao = e.descricao.trim();
   const priv: Registo = {
-    id, data: e.data, valor: r2(parseNumero(e.valor)), categoria: CATEGORIA_DEPOSITO,
+    id, data: e.data, valor: r2(parseNumero(e.valor)), categoria: CATEGORIA_DEPOSITO, ...(descricao ? { descricao } : {}),
     ...(pessoaRef ? { pessoaRef } : {}), extra: { conta: e.conta, caixa: e.caixa, registadoEm: agora },
   };
-  const descricao = e.descricao.trim();
-  const conf: Registo = { ...priv, pessoa, email: eu.email, ...(descricao ? { descricao } : {}) };
+  const conf: Registo = { ...priv, pessoa, email: eu.email };
   const periodo = e.data.slice(0, 7);
   return { priv, conf, periodo, loteId: `depositos_${e.data.slice(0, 4)}_${e.data.slice(5, 7)}_${e.comunidadeId}` };
 }
@@ -63,3 +65,6 @@ export function entradaDeRegisto(r: Registo, comunidadeId: string): EntradaDepos
     caixa: String(r.extra?.caixa ?? ''), descricao: r.descricao ?? '',
   };
 }
+
+/** Registo confidencial de um registo privado do portal, para quem o registou (o mesmo objeto que foi gravado). */
+export const confDe = (priv: Registo, eu: { email: string; nome?: string }): Registo => ({ ...priv, pessoa: eu.nome?.trim() || eu.email, email: eu.email });
