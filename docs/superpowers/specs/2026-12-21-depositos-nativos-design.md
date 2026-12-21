@@ -15,11 +15,11 @@ Descontinuar o formulário Jotform "CCLX - REGISTO DE DEPÓSITOS" (2400828016693
 3. Continuar no Jotform com um formulário melhorado. Contraria o objetivo (descontinuar o Jotform).
 
 ## Desenho
-- **Quem:** Dados Externos Editar (Master e Admin incluídos). Comunidades: as da pessoa, sem a Geral.
+- **Quem:** Dados Externos Editar e nível Privado ou mais (Master e Admin incluídos). Endereço: `#/registar-deposito` (o `#/depositos` já é o ecrã Depósitos de coletas do portal). Comunidades: as da pessoa, sem a Geral.
 - **Campos:** Comunidade; Conta (CGD | Santander); Data do talão (dd/mm/aaaa, não futura); Valor (> 0, 2 casas); Mês/Ano da folha de caixa (MM/AAAA, lista); Anexos (fotografia ou imagem do talão e da folha de caixa, 1 a 3 imagens, obrigatório); Descrição (opcional).
 - **Registo gravado** (mês = mês da data do talão; meses fechados recusados):
   - `lotes/depositos_AAAA_MM_<comunidade>`: `{ id: 'portal-dep-…', data, valor, categoria: 'Coletas em dinheiro', pessoaRef, extra: { conta, caixa, registadoEm } }`.
-  - `lotes_conf/…` (mesmo id): o mesmo com `pessoa` (nome da conta), `email` e `descricao`. A pessoa que regista pode não ter nível Confidencial: a escrita usa `arrayUnion` e `increment`, sem ler o lote confidencial.
+  - `lotes_conf/…` (mesmo id): o mesmo com `pessoa` (nome da conta) e `email`. A descrição fica nos dois níveis (o ecrã pede para não escrever nomes), para quem regista poder corrigir o registo confidencial sem o ler. A pessoa que regista pode não ter nível Confidencial: a escrita usa `arrayUnion` e `increment`, sem ler o lote confidencial.
 - **Anexos:** o plano gratuito do Firebase não guarda ficheiros. As imagens são reduzidas no telemóvel (JPEG, lado maior 1600 px) e guardadas em `depositos_anexos/{idDoRegisto}` (até ~900 KB no total). PDF não é aceite nesta versão.
 - **Correção:** só quem registou, enquanto o mês estiver aberto e o registo não tiver sido marcado inválido. Muda o registo nos dois lotes (no confidencial com `arrayRemove` do registo anterior e `arrayUnion` do novo).
 - **Inválido:** no portal (Depósitos), quem tem Dados Externos Aprovar e nível Confidencial marca "Inválido": o registo sai dos dois lotes (deixa de contar, como "Registo Inválido" no Jotform) e fica na auditoria com todos os dados; o anexo fica guardado.
