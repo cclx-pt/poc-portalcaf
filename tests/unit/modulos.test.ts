@@ -40,7 +40,7 @@ describe('nível em cada módulo', () => {
     expect(podeNoModulo(sup, 'tesouraria', 'aprovar')).toBe(false);
   });
   it('modelos por perfil e módulos de um perfil antigo', () => {
-    expect(MODELOS.supervisor).toEqual({ painel: 'ver', dados: 'ver', analise: 'ver', tesouraria: 'ver', registos: 'editar', ferramentas: 'ver' });
+    expect(MODELOS.supervisor).toEqual({ painel: 'ver', dados: 'ver', depositos: 'ver', analise: 'ver', tesouraria: 'ver', registos: 'editar', ferramentas: 'ver' });
     expect(MODELOS.basic).toEqual({ registos: 'editar' });
     expect(modulosDe({ papel: 'leitura', comunidades: ['*'] })).toEqual({ painel: 'ver', analise: 'ver' });
   });
@@ -99,5 +99,28 @@ describe('PR 2: ações, menu e grelha a partir dos módulos', async () => {
     expect(comModelo(b, 'supervisor')).toMatchObject({ perfil: 'supervisor', papel: 'tesoureiro', modulos: MODELOS.supervisor, comunidades: ['moita'] });
     expect(comModelo(b, 'admin')).toMatchObject({ perfil: 'admin', papel: 'caf', modulos: {}, comunidades: ['*'], nivel: 'confidencial' });
     expect(comModelo(b, 'basic')).toMatchObject({ perfil: 'basic', papel: 'registos', modulos: { registos: 'editar' } });
+  });
+});
+
+describe('módulo Depósitos (21/12/2026)', async () => {
+  const m = await import('../../src/lib/modulos');
+  const basic = (modulos: Record<string, string>) => ({ papel: 'leitura' as const, comunidades: ['moita'], perfil: 'basic' as const, modulos: modulos as never });
+  it('existe na grelha, com o nome e no modelo Supervisor em Ver', () => {
+    expect(m.MODULOS).toContain('depositos');
+    expect(m.NOME_MODULO.depositos).toBe('Depósitos');
+    expect(m.MODELOS.supervisor.depositos).toBe('ver');
+  });
+  it('quem só tem Depósitos (e Registos) usa as apps do telemóvel', () => {
+    expect(m.soDepositos(basic({ depositos: 'editar' }))).toBe(true);
+    expect(m.soDepositos(basic({ depositos: 'editar', analise: 'ver' }))).toBe(false);
+    expect(m.soDepositos(basic({ depositos: 'ver' }))).toBe(false);
+    expect(m.soPresencas(basic({ registos: 'editar', depositos: 'editar' }))).toBe(true);
+    expect(m.soPresencas(basic({ depositos: 'editar' }))).toBe(false);
+  });
+  it('registar depósitos: módulo Depósitos Editar, ou Dados Externos Editar enquanto durar a transição', () => {
+    expect(m.podeDepositos(basic({ depositos: 'editar' }), 'editar')).toBe(true);
+    expect(m.podeDepositos(basic({ dados: 'editar' }), 'editar')).toBe(true);
+    expect(m.podeDepositos(basic({ depositos: 'ver' }), 'editar')).toBe(false);
+    expect(m.podeDepositos(basic({ depositos: 'aprovar' }), 'aprovar')).toBe(true);
   });
 });

@@ -24,7 +24,7 @@ export default function Fonte({ origem }: { origem: Origem }) {
   const [anexo, setAnexo] = useState<string[] | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   // Depósitos registados no portal: marcar inválido tira-os dos dois lotes (precisa de ler o confidencial).
-  const podeInvalidar = origem === 'depositos' && mod('dados', 'aprovar') && temNivel('confidencial');
+  const podeInvalidar = origem === 'depositos' && (mod('depositos', 'aprovar') || mod('dados', 'aprovar')) && temNivel('confidencial');
   const [ifthenpay, setIfthenpay] = useState(false);
   const { ano, comunidade } = useFiltros();
   const [verPessoais, setVerPessoais] = useState(false);

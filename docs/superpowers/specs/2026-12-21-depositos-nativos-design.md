@@ -15,7 +15,7 @@ Descontinuar o formulário Jotform "CCLX - REGISTO DE DEPÓSITOS" (2400828016693
 3. Continuar no Jotform com um formulário melhorado. Contraria o objetivo (descontinuar o Jotform).
 
 ## Desenho
-- **Quem:** Dados Externos Editar e nível Privado ou mais (Master e Admin incluídos). Endereço: `#/registar-deposito` (o `#/depositos` já é o ecrã Depósitos de coletas do portal). Comunidades: as da pessoa, sem a Geral.
+- **Quem:** módulo **Depósitos** Editar (decisão de 21/12/2026; Dados Externos Editar vale o mesmo até à limpeza do PR 3) e nível Privado ou mais (Master e Admin incluídos). Endereço: `#/registar-deposito` (o `#/depositos` já é o ecrã Depósitos de coletas do portal). Comunidades: as da pessoa, sem a Geral.
 - **Campos:** Comunidade; Conta (CGD | Santander); Data do talão (dd/mm/aaaa, não futura); Valor (> 0, 2 casas); Mês/Ano da folha de caixa (MM/AAAA, lista); Anexos (fotografia ou imagem do talão e da folha de caixa, 1 a 3 imagens, obrigatório); Descrição (opcional).
 - **Registo gravado** (mês = mês da data do talão; meses fechados recusados):
   - `lotes/depositos_AAAA_MM_<comunidade>`: `{ id: 'portal-dep-…', data, valor, categoria: 'Coletas em dinheiro', pessoaRef, extra: { conta, caixa, registadoEm } }`.

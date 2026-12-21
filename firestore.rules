@@ -88,6 +88,11 @@ service cloud.firestore {
       return ativoP(p) && (papelP(p) == 'caf' || modNivelP(p, 'dados') >= 2) && inScopeP(p, c);
     }
     function canWriteCommunity(c) { return isMaster() || (hasProfile() && canWriteCommunityP(profile(), c)); }
+    // Depósitos registados no portal (21/12/2026): módulo Depósitos; Dados Externos e o CAF antigo dão o mesmo até à limpeza do PR 3.
+    function podeDepositosP(p, c, n) {
+      return ativoP(p) && (modNivelP(p, 'depositos') >= nivelMod(n) || modNivelP(p, 'dados') >= nivelMod(n) || papelP(p) == 'caf') && inScopeP(p, c);
+    }
+    function podeDepositos(c, n) { return isMaster() || (hasProfile() && podeDepositosP(profile(), c, n)); }
     // Meses fechados só podem ser alterados pelo master.
     function periodOpen(p) {
       return isMaster()
@@ -143,15 +148,17 @@ service cloud.firestore {
       allow read: if isActive() && myNivel() >= 2 && inScope(resource.data.comunidadeId);
       allow create, update: if canWriteCommunity(request.resource.data.comunidadeId)
         && periodOpen(request.resource.data.periodo);
+      allow create, update: if request.resource.data.origem == 'depositos'
+        && podeDepositos(request.resource.data.comunidadeId, 'editar') && periodOpen(request.resource.data.periodo);
       allow delete: if (hasRole(['master', 'caf']) || (podeMod('dados', 'aprovar') && inScope(resource.data.comunidadeId))) && periodOpen(resource.data.periodo);
     }
     // Anexos dos depósitos registados no portal (talão e folha de caixa, imagens reduzidas), um por registo (21/12/2026).
     match /depositos_anexos/{id} {
-      allow create: if canWriteCommunity(request.resource.data.comunidadeId) && periodOpen(request.resource.data.periodo)
+      allow create: if podeDepositos(request.resource.data.comunidadeId, 'editar') && periodOpen(request.resource.data.periodo)
         && request.resource.data.criadoPor == myEmail();
       allow get: if isActive() && myNivel() >= 1 && inScope(resource.data.comunidadeId);
-      allow delete: if (canWriteCommunity(resource.data.comunidadeId) && resource.data.criadoPor == myEmail())
-        || (podeMod('dados', 'aprovar') && inScope(resource.data.comunidadeId));
+      allow delete: if (podeDepositos(resource.data.comunidadeId, 'editar') && resource.data.criadoPor == myEmail())
+        || podeDepositos(resource.data.comunidadeId, 'aprovar');
     }
     // Privado: sem dados pessoais (pseudónimos).
     match /lotes/{id} {
@@ -164,6 +171,8 @@ service cloud.firestore {
         && (resource == null || (resource.data.origem == 'assistencia' && regScope(resource.data.comunidadeId)));
       allow create, update: if canWriteCommunity(request.resource.data.comunidadeId)
         && periodOpen(request.resource.data.periodo);
+      allow create, update: if request.resource.data.origem == 'depositos'
+        && podeDepositos(request.resource.data.comunidadeId, 'editar') && periodOpen(request.resource.data.periodo);
       allow create, update: if request.resource.data.origem == 'assistencia'
         && regScope(request.resource.data.comunidadeId)
         && periodOpen(request.resource.data.periodo)
