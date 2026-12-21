@@ -25,6 +25,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # Chave pública do reCAPTCHA Enterprise para o App Check (variável do repositório; vazia = App Check desligado).
+          VITE_APPCHECK_SITE_KEY: ${{ vars.APPCHECK_SITE_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
