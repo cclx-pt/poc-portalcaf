@@ -5,7 +5,7 @@ import { enviarLinkAcesso, traduzir } from '../pages/Login';
 import { Mensagem } from './ui';
 
 /** Entrada na app: o mesmo link de acesso por email do portal (sem senha). O link volta a esta app. */
-export function LoginPresencas() {
+export function LoginPresencas({ marca = 'Presenças.' }: { marca?: string } = {}) {
   const { user, motivo, sair } = useAuth();
   const [email, setEmail] = useState('');
   const [enviado, setEnviado] = useState(false);
@@ -23,7 +23,7 @@ export function LoginPresencas() {
 
   return (
     <div className="pz-login">
-      <div className="pz-marca"><b>Presenças.</b><span className="pz-muted pz-peq">CCLX</span></div>
+      <div className="pz-marca"><b>{marca}</b><span className="pz-muted pz-peq">CCLX</span></div>
       {user && motivo ? (
         <div className="pz-login-caixa">
           <h1>{motivo === 'expirado' ? 'Acesso expirado' : 'Sem acesso'}</h1>

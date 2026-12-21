@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** página no telemóvel (#/depositos) para registar depósitos de coletas no portal, que substitui o formulário Jotform "CCLX - REGISTO DE DEPÓSITOS".
+**Goal:** página no telemóvel (#/registar-deposito) para registar depósitos de coletas no portal, que substitui o formulário Jotform "CCLX - REGISTO DE DEPÓSITOS".
 
 **Architecture:** cada depósito é um registo `portal-dep-…` nos lotes de depósitos que já existem (`lotes` sem dados pessoais, `lotes_conf` com nome e email); a sincronização do Jotform já preserva ids `portal-…`. Anexos reduzidos no browser e guardados em `depositos_anexos`. A app segue o estilo da app Presenças (classes `pz-`).
 
@@ -79,7 +79,7 @@
 - [ ] Testes: Supervisor com Dados Editar cria anexo na sua comunidade e não noutra; Basic sem Dados não cria; leitura com nível Público recusada; lotes_conf `set merge` com `arrayUnion` por Dados Editar nível Privado aceite.
 - [ ] Commit. Os testes de regras correm só no CI.
 
-### Task 5: app Depósitos (#/depositos)
+### Task 5: app Depósitos (#/registar-deposito)
 
 **Files:** Create `src/depositos/DepositosApp.tsx`; Modify `src/App.tsx` (rota lazy `/depositos/*`), `src/presencas/LoginPresencas.tsx` (prop `marca = 'Presenças.'`), `src/components/Layout.tsx` (item "Registar depósito" no grupo Dados Externos, `ver: (p) => p.mod('dados','editar')`, link externo para `#/depositos`), `src/presencas/PresencasApp.tsx` (botão "Registar depósitos" no painel Perfil quando `mod('dados','editar')`); Test `tests/unit/depositosPagina.test.tsx`
 
