@@ -318,6 +318,10 @@ export function calcularResumos(d0: DadosCalculo): Resumo[] {
     const x = m(l.comunidadeId, l.mes); x.despesas = r2(x.despesas + r.valor); x.n.despesas++; soma(x.despesasPorCategoria, r.categoria || 'Sem categoria', r.valor);
     registar(l.comunidadeId, l.mes, 'saida', r.categoria || 'Sem categoria', r.valor);
   }
+  // Pagamentos reais (banco) por mês, comunidade e categoria: um custo fixo pago no banco nesse mês já não conta
+  // pela previsão (decisão do CAF, 21/12/2026: ou conta o real ou a previsão, nunca os dois).
+  const pagoNoBanco = new Set<string>();
+  const chavePago = (mes: number, com: string, categoria: string) => `${mes}|${com}|${categoria}`;
   for (const b of d.banco) for (const r0 of b.registos) {
     // Movimento repartido: cada parte conta na sua comunidade.
     const pedacos = pedacosDe(r0);
@@ -329,7 +333,7 @@ export function calcularResumos(d0: DadosCalculo): Resumo[] {
       if (Number(r.data.slice(0, 4)) !== d.ano || !fechado(mes)) continue;
       const x = m(r.comunidadeId, mes);
       if (r.valor > 0) { x.transferencias = r2(x.transferencias + r.valor); x.n.transferencias++; soma(x.entradasPorCategoria, r.categoria || 'Transferências', r.valor); registar(r.comunidadeId, mes, 'entrada', r.categoria || 'Transferências', r.valor); }
-      else { x.despesas = r2(x.despesas - r.valor); x.n.despesas++; soma(x.despesasPorCategoria, r.categoria || 'Débitos bancários', -r.valor); registar(r.comunidadeId, mes, 'saida', r.categoria || 'Débitos bancários', -r.valor); }
+      else { if (r.categoria) pagoNoBanco.add(chavePago(mes, r.comunidadeId, r.categoria)); x.despesas = r2(x.despesas - r.valor); x.n.despesas++; soma(x.despesasPorCategoria, r.categoria || 'Débitos bancários', -r.valor); registar(r.comunidadeId, mes, 'saida', r.categoria || 'Débitos bancários', -r.valor); }
     }
   }
   // Assistência média de adultos por comunidade e mês.
@@ -357,6 +361,8 @@ export function calcularResumos(d0: DadosCalculo): Resumo[] {
     // Mês fechado: conta o pagamento real (banco), não a previsão.
     if (regra && fechado(mes)) continue;
     const comCf = destino(cf.comunidadeId, p); // custo de uma comunidade já terminada: na sucessora
+    // Pago no banco neste mês (mesma comunidade e categoria): conta o real, não a previsão.
+    if (cf.categoria && pagoNoBanco.has(chavePago(mes, comCf, cf.categoria))) continue;
     const x = m(comCf, mes);
     const valor = valorImputadoNoMes(cf, p);
     x.custosFixos = r2(x.custosFixos + valor);
