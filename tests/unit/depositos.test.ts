@@ -68,3 +68,28 @@ describe('registo de depósitos: registos gravados', () => {
     expect(entradaDeRegisto(r.conf, 'moita')).toEqual({ ...ok, valor: '125,50' });
   });
 });
+
+describe('aviso: depósito por registar depois de domingo', async () => {
+  const { ultimoDomingo, domingoPorRegistar } = await import('../../src/lib/depositos');
+  const dep = (data: string) => ({ id: 'portal-dep-1', data, valor: 10, categoria: 'Coletas em dinheiro' });
+  it('último domingo (o próprio dia, se for domingo)', () => {
+    expect(ultimoDomingo('2026-12-21')).toBe('2026-12-20'); // segunda
+    expect(ultimoDomingo('2026-12-20')).toBe('2026-12-20'); // domingo
+    expect(ultimoDomingo('2026-12-26')).toBe('2026-12-20'); // sábado
+    expect(ultimoDomingo('2027-01-01')).toBe('2026-12-27'); // muda de ano
+  });
+  it('de segunda a quarta, sem depósito desde domingo: devolve o domingo', () => {
+    expect(domingoPorRegistar('2026-12-21', [])).toBe('2026-12-20');
+    expect(domingoPorRegistar('2026-12-23', [dep('2026-12-13')])).toBe('2026-12-20');
+  });
+  it('não avisa de quinta a domingo', () => {
+    expect(domingoPorRegistar('2026-12-24', [])).toBeNull();
+    expect(domingoPorRegistar('2026-12-20', [])).toBeNull();
+  });
+  it('não avisa se já registou um depósito com data desde domingo, ou se disse "não há depósito"', () => {
+    expect(domingoPorRegistar('2026-12-21', [dep('2026-12-21')])).toBeNull();
+    expect(domingoPorRegistar('2026-12-21', [dep('2026-12-20')])).toBeNull();
+    expect(domingoPorRegistar('2026-12-21', [], '2026-12-20')).toBeNull();
+    expect(domingoPorRegistar('2026-12-21', [], '2026-12-13')).toBe('2026-12-20');
+  });
+});

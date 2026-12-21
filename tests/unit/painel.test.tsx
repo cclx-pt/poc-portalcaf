@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 const sync = <T,>(v: T) => Object.assign(Promise.resolve(v), { __sync: v });
-vi.mock('../../src/auth/AuthProvider', () => ({ useAuth: () => ({ acesso: { email: 'm@x.pt', papel: 'master', nivel: 'confidencial', comunidades: ['*'] }, pode: () => true, temNivel: () => true }) }));
+vi.mock('../../src/auth/AuthProvider', () => ({ useAuth: () => ({ acesso: { email: 'm@x.pt', papel: 'master', nivel: 'confidencial', comunidades: ['*'] }, pode: () => true, mod: () => false, temNivel: () => true }) }));
 vi.mock('../../src/firebase', () => ({ db: {} }));
 vi.mock('../../src/lib/recalcular', () => ({ recalcularAno: async () => {} }));
 const mes = (m: number, entradas: number, previsao: boolean) => ({

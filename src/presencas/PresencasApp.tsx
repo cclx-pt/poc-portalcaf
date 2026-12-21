@@ -10,6 +10,7 @@ import './presencas.css';
 import { useAuth } from '../auth/AuthProvider';
 import { useComunidadesDoUtilizador, useFaltasPresencas, useLotesPresencas } from '../pages/RegistarPresencas';
 import { rotuloPerfil, soPresencas } from '../lib/modulos';
+import { AvisoDeposito } from '../depositos/AvisoDeposito';
 import { hoje } from '../lib/format';
 import { Painel, PzCtx, type ContextoPresencas } from './ui';
 import { Delegacoes } from './Delegacoes';
@@ -71,6 +72,7 @@ function Shell() {
           <button className="pz-avatar" onClick={() => setPerfil(true)} aria-label="Perfil e sair">{inicial}</button>
         </header>
         <main className="pz-conteudo" id="conteudo">
+          <AvisoDeposito estilo="pz" />
           {!coms.aCarregar && !comunidades.length
             ? <div className="pz-vazio"><h2>Sem comunidades atribuídas</h2><p>Peça ao administrador do portal que lhe dê acesso a uma comunidade.</p></div>
             : (
