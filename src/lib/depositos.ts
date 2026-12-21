@@ -68,3 +68,22 @@ export function entradaDeRegisto(r: Registo, comunidadeId: string): EntradaDepos
 
 /** Registo confidencial de um registo privado do portal, para quem o registou (o mesmo objeto que foi gravado). */
 export const confDe = (priv: Registo, eu: { email: string; nome?: string }): Registo => ({ ...priv, pessoa: eu.nome?.trim() || eu.email, email: eu.email });
+
+/** Último domingo até `hoje` (o próprio dia, se for domingo), AAAA-MM-DD. */
+export function ultimoDomingo(hoje: string): string {
+  const d = new Date(`${hoje}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Aviso "tem algum depósito por registar?": de segunda a quarta, devolve o último domingo se a pessoa ainda não
+ * registou nenhum depósito com data desde esse domingo e não disse "não há depósito" para ele (`dispensado`); senão null.
+ */
+export function domingoPorRegistar(hoje: string, meus: Pick<Registo, 'data'>[], dispensado?: string | null): string | null {
+  const dia = new Date(`${hoje}T12:00:00Z`).getUTCDay();
+  if (dia < 1 || dia > 3) return null;
+  const domingo = ultimoDomingo(hoje);
+  if (dispensado === domingo || meus.some((r) => r.data >= domingo)) return null;
+  return domingo;
+}

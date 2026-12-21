@@ -7,6 +7,7 @@ import { somarMeses, GERAIS_POR_REPARTIR, mesesDecorridos, estadoMeses, aplicarC
 import type { Resumo } from '../lib/types';
 import { dec, eur, MESES_CURTOS, pct, hoje, r2 } from '../lib/format';
 import Publico from './Publico';
+import { AvisoDeposito } from '../depositos/AvisoDeposito';
 
 export default function Painel() {
   const { acesso, pode, temNivel } = useAuth();
@@ -64,6 +65,7 @@ function PainelPrivado({ podeRecalcular }: { podeRecalcular: boolean; acessoEmai
   const titulo = comunidade === 'todas' ? 'CCLX consolidado' : nomes.get(comunidade) ?? comunidade;
   return (
     <>
+      <AvisoDeposito estilo="portal" />
       <div className="linha" style={{ justifyContent: 'space-between', marginBottom: 16 }}>
         <div>
           <h1>{titulo}: custos x entradas {ano}</h1>

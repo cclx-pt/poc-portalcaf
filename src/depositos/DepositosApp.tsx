@@ -17,6 +17,7 @@ import { dataPT, eur, hoje, parseNumero } from '../lib/format';
 import type { Comunidade, Lote, Registo } from '../lib/types';
 import { LoginPresencas } from '../presencas/LoginPresencas';
 import { EstadoPz, Mensagem, Painel } from '../presencas/ui';
+import { AvisoDeposito } from './AvisoDeposito';
 
 const MAX_ANEXOS = 3;
 const vazia = (comunidadeId = ''): EntradaDeposito => ({ comunidadeId, conta: '', data: hoje(), valor: '', caixa: '', descricao: '' });
@@ -56,6 +57,7 @@ function Shell() {
         <div className="pz-marca"><b>Depósitos.</b><span className="pz-muted pz-peq">CCLX · {acesso?.nome || acesso?.email}</span></div>
       </header>
       <main className="pz-conteudo" id="conteudo" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <AvisoDeposito estilo="pz" semRegistar />
         <div className="pz-segmentos" role="group" aria-label="Separadores">
           <button className="pz-chip" aria-pressed={aba === 'registar'} onClick={() => setAba('registar')}>Registar depósito</button>
           <button className="pz-chip" aria-pressed={aba === 'meus'} onClick={() => setAba('meus')}>Os meus</button>

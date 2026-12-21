@@ -26,7 +26,7 @@ const LOTES: Record<string, Lote[]> = {
 
 const MASTER_ACESSO = { email: 'm@x.pt', papel: 'master', nivel: 'confidencial', comunidades: ['*'] };
 const AUTH: { atual: Record<string, unknown> } = { atual: { acesso: MASTER_ACESSO, pode: () => true, temNivel: () => true } };
-vi.mock('../../src/auth/AuthProvider', () => ({ useAuth: () => AUTH.atual }));
+vi.mock('../../src/auth/AuthProvider', () => ({ useAuth: () => ({ mod: () => false, ...AUTH.atual }) }));
 const CONFIG_ASS: { atual: { eventoCelebracao: string | null } } = { atual: { eventoCelebracao: null } };
 const mesR = (m: number, x: Record<string, unknown> = {}) => ({
   mes: m, contribuir: 0, coletas: 0, transferencias: 0, quotaBolsa: 0, entradas: 0, custosFixos: 0, despesas: 0, saidas: 0, saldo: 0,
