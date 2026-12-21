@@ -444,7 +444,7 @@ describe('modelo novo: perfis e módulos (02/12/2026)', () => {
       registos: arrayUnion(reg), total: increment(10), n: increment(1) }, { merge: true }));
     await assertFails(getDoc(doc(s, 'lotes_conf', 'depositos_2026_11_moita')));
     await assertSucceeds(getDoc(doc(s, 'lotes', 'depositos_2026_10_moita')));
-    await assertFails(getDoc(doc(as(BASIC), 'lotes', 'depositos_2026_10_moita')));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'lotes', 'depositos_2026_10_moita')));
   });
 
   it('Supervisor só com Tesouraria Ver lê os bancos mas não escreve nem fecha', async () => {
